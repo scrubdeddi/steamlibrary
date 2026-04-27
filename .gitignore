@@ -1,0 +1,43 @@
+# =============================================================================
+# .gitignore für steamlibrary
+# =============================================================================
+# WICHTIG: .env DARF NIEMALS AUF GITHUB!
+# =============================================================================
+
+# Environment Variables - GEHEIMNIS!
+.env
+.env.local
+.env.*.local
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+venv/
+env/
+ENV/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Logs
+*.log
+logs/
+
+# Database (Optional - kommt drauf an)
+# *.db
+# *.sqlite
+
+# Build
+dist/
+build/
+*.egg-info/

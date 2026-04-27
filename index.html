@@ -1,0 +1,1984 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>steamlibrary - Steam Profile Analyzer</title>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-primary: #0d1117;
+            --bg-secondary: #161b22;
+            --bg-tertiary: #21262d;
+            --text-primary: #f0f6fc;
+            --text-secondary: #8b949e;
+            --text-muted: #484f58;
+            --accent-purple: #a855f7;
+            --accent-purple-dim: #7c3aed;
+            --accent-green: #22c55e;
+            --accent-blue: #3b82f6;
+            --accent-red: #ef4444;
+            --accent-yellow: #eab308;
+            --border-color: #30363d;
+            --glow-purple: rgba(168, 85, 247, 0.3);
+        }
+
+        .retro-mode {
+            --bg-primary: #c8c0d0;
+            --bg-secondary: #b0a8bc;
+            --bg-tertiary: #9890a8;
+            --text-primary: #1a0a2e;
+            --text-secondary: #3d2060;
+            --text-muted: #6b4f88;
+            --accent-purple: #6010a0;
+            --accent-purple-dim: #480c78;
+            --accent-green: #107840;
+            --accent-blue: #1848a0;
+            --accent-red: #a01828;
+            --accent-yellow: #906000;
+            --border-color: #7858a0;
+            --glow-purple: rgba(96, 16, 160, 0.35);
+        }
+        .retro-mode body, .retro-mode * {
+            image-rendering: pixelated;
+        }
+        .retro-mode .header,
+        .retro-mode .profile-section,
+        .retro-mode .stats-section,
+        .retro-mode .vibe-section,
+        .retro-mode .tabs-container,
+        .retro-mode #startscreen,
+        .retro-mode #bootscreen {
+            background-image: repeating-linear-gradient(
+                0deg,
+                transparent,
+                transparent 3px,
+                rgba(0,0,0,0.04) 3px,
+                rgba(0,0,0,0.04) 4px
+            );
+        }
+        .retro-mode .stat-card,
+        .retro-mode .friend-card,
+        .retro-mode .library-card,
+        .retro-mode .buried-card,
+        .retro-mode .ach-game-card,
+        .retro-mode .modal-box {
+            border-radius: 0 !important;
+            border-width: 2px !important;
+        }
+        .retro-mode .search-box,
+        .retro-mode .control-btn,
+        .retro-mode .filter-btn,
+        .retro-mode .follow-btn,
+        .retro-mode .mark-mine-btn,
+        .retro-mode .enter-btn {
+            border-radius: 0 !important;
+        }
+        .retro-mode .profile-avatar {
+            border-radius: 0 !important;
+            image-rendering: pixelated;
+        }
+        .retro-mode .steam-level {
+            border-radius: 0 !important;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'JetBrains Mono', monospace;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        #bootscreen {
+            position: fixed; inset: 0;
+            background: var(--bg-primary);
+            display: flex; flex-direction: column;
+            align-items: center; justify-content: center;
+            z-index: 1000;
+        }
+
+        .boot-logo { font-size: 4rem; font-weight: 700; color: var(--text-primary); margin-bottom: 2rem; }
+        .boot-logo .exe, .start-logo .exe, .header-logo .exe { color: var(--accent-purple); }
+
+        .boot-lines { display: flex; flex-direction: column; gap: 0.5rem; margin-bottom: 2rem; font-size: 0.9rem; color: var(--text-secondary); }
+        .boot-line { opacity: 0; transform: translateX(-20px); }
+        .boot-line.visible { opacity: 1; transform: translateX(0); transition: all 0.3s ease; }
+        .boot-line .status { color: var(--accent-green); }
+
+        .enter-btn {
+            background: transparent; border: 2px solid var(--accent-purple);
+            color: var(--accent-purple); padding: 1rem 3rem;
+            font-family: inherit; font-size: 1rem; cursor: pointer;
+            opacity: 0; transition: all 0.3s ease;
+        }
+        .enter-btn.visible { opacity: 1; }
+        .enter-btn:hover { background: var(--accent-purple); color: var(--bg-primary); box-shadow: 0 0 30px var(--glow-purple); }
+
+        #startscreen { display: none; min-height: 100vh; flex-direction: column; align-items: center; justify-content: center; padding: 2rem; position: relative; }
+        .start-logo { font-size: 5rem; font-weight: 700; margin-bottom: 0.25rem; }
+        .version-tag { font-size: 0.8rem; color: var(--text-muted); margin-bottom: 1.5rem; letter-spacing: 2px; }
+
+        .online-players-display { display: flex; align-items: center; gap: 0.5rem; color: var(--text-secondary); font-size: 0.9rem; margin-bottom: 2rem; }
+        .online-dot { width: 8px; height: 8px; background: var(--accent-green); border-radius: 50%; animation: pulse 2s infinite; }
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+
+        .search-container { width: 100%; max-width: 600px; margin-bottom: 2rem; }
+        .search-box { display: flex; background: var(--bg-secondary); border: 2px solid var(--border-color); border-radius: 8px; overflow: hidden; transition: border-color 0.3s; }
+        .search-box:focus-within { border-color: var(--accent-purple); box-shadow: 0 0 20px var(--glow-purple); }
+        .search-box input { flex: 1; background: transparent; border: none; padding: 1rem 1.5rem; font-family: inherit; font-size: 1rem; color: var(--text-primary); outline: none; }
+        .search-box input::placeholder { color: var(--text-muted); }
+        .search-box button { background: var(--accent-purple); border: none; padding: 1rem 2rem; color: white; font-family: inherit; font-weight: 600; cursor: pointer; transition: background 0.3s; }
+        .search-box button:hover { background: var(--accent-purple-dim); }
+        .search-error { color: var(--accent-red); font-size: 0.85rem; margin-top: 0.5rem; display: none; }
+        .search-hint { color: var(--text-muted); font-size: 0.8rem; margin-top: 0.5rem; }
+
+        .pinned-section, .history-section { width: 100%; max-width: 600px; margin-top: 2rem; }
+        .section-title { display: flex; align-items: center; gap: 0.5rem; color: var(--text-secondary); font-size: 0.85rem; margin-bottom: 1rem; text-transform: uppercase; letter-spacing: 1px; }
+        .profile-chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+        .profile-chip { display: flex; align-items: center; gap: 0.5rem; background: var(--bg-secondary); border: 1px solid var(--border-color); padding: 0.5rem 1rem; border-radius: 20px; cursor: pointer; transition: all 0.3s; }
+        .profile-chip:hover { border-color: var(--accent-purple); background: var(--bg-tertiary); }
+        .profile-chip img { width: 24px; height: 24px; border-radius: 4px; }
+        .profile-chip .remove { color: var(--text-muted); margin-left: 0.25rem; }
+        .profile-chip .remove:hover { color: var(--accent-red); }
+
+        /* Following on startscreen */
+        .following-section { width: 100%; max-width: 600px; margin-top: 2rem; }
+        .following-search { display: flex; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 8px; overflow: hidden; margin-bottom: 0.75rem; transition: border-color 0.2s; }
+        .following-search:focus-within { border-color: var(--accent-purple); }
+        .following-search input { flex: 1; background: transparent; border: none; padding: 0.5rem 0.75rem; font-family: inherit; font-size: 0.85rem; color: var(--text-primary); outline: none; }
+        .following-search input::placeholder { color: var(--text-muted); }
+        .following-list { display: flex; flex-direction: column; gap: 0.4rem; max-height: 260px; overflow-y: auto; }
+        .following-card { display: flex; align-items: center; gap: 0.75rem; background: var(--bg-secondary); border: 1px solid var(--border-color); padding: 0.5rem 0.75rem; border-radius: 8px; cursor: pointer; transition: all 0.2s; }
+        .following-card:hover { border-color: var(--accent-purple); background: var(--bg-tertiary); }
+        .following-card img { width: 32px; height: 32px; border-radius: 6px; flex-shrink: 0; }
+        .following-card-name { font-size: 0.9rem; font-weight: 500; flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .following-empty { color: var(--text-muted); font-size: 0.8rem; padding: 0.75rem 0; }
+
+        #dashboard { display: none; min-height: 100vh; }
+
+        .header { display: flex; align-items: center; justify-content: space-between; padding: 0.75rem 1rem; border-bottom: 1px solid var(--border-color); gap: 0.5rem; }
+        .header-logo { font-size: 1.3rem; font-weight: 700; cursor: pointer; transition: all 0.3s; white-space: nowrap; flex-shrink: 0; }
+        .header-logo:hover { color: var(--accent-purple); }
+        .header-right { display: flex; align-items: center; gap: 0.5rem; flex-shrink: 0; }
+        .header-controls { display: flex; align-items: center; gap: 0.5rem; }
+        .control-btn { background: var(--bg-secondary); border: 1px solid var(--border-color); color: var(--text-secondary); padding: 0.5rem 1rem; border-radius: 6px; font-family: inherit; font-size: 0.85rem; cursor: pointer; display: flex; align-items: center; gap: 0.5rem; transition: all 0.3s; }
+        .control-btn:hover { border-color: var(--accent-purple); color: var(--text-primary); }
+        .control-btn.active { background: var(--accent-purple); border-color: var(--accent-purple); color: white; }
+
+        /* Settings dropdown */
+        .settings-btn { background: var(--bg-secondary); border: 1px solid var(--border-color); color: var(--text-secondary); width: 36px; height: 36px; border-radius: 6px; font-size: 1.1rem; cursor: pointer; display: flex; align-items: center; justify-content: center; transition: all 0.3s; flex-shrink: 0; }
+        .settings-btn:hover { border-color: var(--accent-purple); color: var(--text-primary); }
+        .settings-dropdown { position: absolute; top: calc(100% + 8px); right: 0; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 8px; padding: 0.5rem; display: none; flex-direction: column; gap: 0.25rem; z-index: 200; min-width: 160px; box-shadow: 0 8px 24px rgba(0,0,0,0.4); }
+        .settings-dropdown.open { display: flex; }
+        .settings-item { background: transparent; border: none; color: var(--text-secondary); padding: 0.6rem 0.75rem; border-radius: 6px; font-family: inherit; font-size: 0.85rem; cursor: pointer; text-align: left; transition: all 0.2s; white-space: nowrap; }
+        .settings-item:hover { background: var(--bg-tertiary); color: var(--text-primary); }
+        .settings-wrapper { position: relative; }
+
+        /* Header user compact */
+        .header-user { display: flex; align-items: center; gap: 0.5rem; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 6px; padding: 0.35rem 0.6rem; cursor: pointer; transition: all 0.3s; max-width: 120px; }
+        .header-user:hover { border-color: var(--accent-purple); }
+        .header-user img { width: 24px; height: 24px; border-radius: 4px; flex-shrink: 0; }
+        .header-user span { font-size: 0.8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+        @media (max-width: 480px) {
+            .header { padding: 0.6rem 0.75rem; }
+            .header-logo { font-size: 1.1rem; }
+        }
+
+        /* === DESKTOP STYLES === */
+        .profile-section { padding: 2rem; border-bottom: 1px solid var(--border-color); }
+        .profile-card { display: flex; gap: 2rem; align-items: flex-start; flex-wrap: wrap; }
+        .profile-avatar { width: 120px; height: 120px; border-radius: 8px; border: 3px solid var(--accent-purple); box-shadow: 0 0 30px var(--glow-purple); }
+        .profile-info { flex: 1; min-width: 250px; }
+        .profile-name-row { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; margin-bottom: 0; }
+        .profile-name { font-size: 2rem; font-weight: 700; }
+        .steam-level { background: linear-gradient(135deg, var(--accent-purple), var(--accent-blue)); padding: 0.25rem 0.75rem; border-radius: 4px; font-size: 0.85rem; font-weight: 700; white-space: nowrap; display: inline-flex; align-items: center; height: 28px; box-sizing: border-box; }
+        .profile-status { display: flex; align-items: center; gap: 0.5rem; color: var(--text-secondary); margin-top: 0.5rem; }
+        .status-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+        .status-dot.online { background: var(--accent-green); }
+        .status-dot.offline { background: var(--text-muted); }
+        .status-dot.ingame { background: var(--accent-blue); }
+        .status-dot.away { background: var(--accent-yellow); }
+        .profile-playtime { margin-top: 1rem; font-size: 1.5rem; font-weight: 600; color: var(--accent-purple); }
+        .profile-playtime span { font-size: 0.9rem; color: var(--text-secondary); font-weight: 400; }
+        .follow-btn { background: transparent; border: 2px solid var(--accent-purple); color: var(--accent-purple); padding: 0.5rem 1.25rem; border-radius: 6px; font-family: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; display: flex; align-items: center; gap: 0.5rem; transition: all 0.3s; }
+        .follow-btn:hover { background: var(--accent-purple); color: white; box-shadow: 0 0 16px var(--glow-purple); }
+        .follow-btn.following { background: var(--accent-purple); color: white; }
+        .follow-btn.following:hover { background: var(--accent-red); border-color: var(--accent-red); box-shadow: none; }
+        .follow-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+        .follower-stats { display: flex; gap: 1.5rem; margin-top: 0.75rem; }
+        .follower-stat { cursor: pointer; transition: color 0.2s; }
+        .follower-stat:hover { color: var(--accent-purple); }
+        .follower-stat .fs-count { font-size: 1.1rem; font-weight: 700; color: var(--text-primary); }
+        .follower-stat .fs-label { font-size: 0.75rem; color: var(--text-muted); }
+        .profile-actions { display: flex; gap: 0.5rem; margin-top: 1rem; flex-wrap: wrap; }
+
+        /* Follower modal */
+        .modal-overlay {
+            position: fixed; inset: 0; background: rgba(0,0,0,0.7);
+            display: flex; align-items: center; justify-content: center;
+            z-index: 500; opacity: 0; pointer-events: none; transition: opacity 0.2s;
+        }
+        .modal-overlay.open { opacity: 1; pointer-events: all; }
+        .modal-box {
+            background: var(--bg-secondary); border: 1px solid var(--border-color);
+            border-radius: 12px; width: 100%; max-width: 420px;
+            max-height: 70vh; display: flex; flex-direction: column;
+            overflow: hidden;
+        }
+        .modal-header {
+            display: flex; align-items: center; justify-content: space-between;
+            padding: 1rem 1.25rem; border-bottom: 1px solid var(--border-color);
+            font-weight: 600;
+        }
+        .modal-close { background: none; border: none; color: var(--text-muted); font-size: 1.2rem; cursor: pointer; }
+        .modal-close:hover { color: var(--text-primary); }
+        .modal-list { overflow-y: auto; padding: 0.75rem; }
+        .modal-user-row {
+            display: flex; align-items: center; gap: 0.75rem;
+            padding: 0.6rem 0.5rem; border-radius: 8px; cursor: pointer; transition: background 0.15s;
+        }
+        .modal-user-row:hover { background: var(--bg-tertiary); }
+        .modal-user-row img { width: 38px; height: 38px; border-radius: 6px; }
+        .modal-user-row span { font-size: 0.9rem; font-weight: 500; }
+        .modal-empty { color: var(--text-muted); font-size: 0.85rem; padding: 1.5rem; text-align: center; }
+
+        .profile-actions { display: flex; gap: 0.5rem; margin-top: 1rem; flex-wrap: wrap; }
+        .mark-mine-btn { background: transparent; border: 1px solid var(--border-color); color: var(--text-secondary); padding: 0.5rem 1rem; border-radius: 6px; font-family: inherit; font-size: 0.8rem; cursor: pointer; display: flex; align-items: center; gap: 0.5rem; transition: all 0.3s; }
+        .mark-mine-btn:hover { border-color: var(--accent-purple); color: var(--accent-purple); }
+        .mark-mine-btn.is-mine { background: var(--accent-purple); border-color: var(--accent-purple); color: white; }
+
+        .stats-section { padding: 2rem; border-bottom: 1px solid var(--border-color); }
+        .stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 1rem; }
+        .stat-card { background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 8px; padding: 1.5rem; transition: all 0.3s; }
+        .stat-card:hover { border-color: var(--accent-purple); transform: translateY(-2px); }
+        .stat-label { color: var(--text-secondary); font-size: 0.8rem; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 0.5rem; }
+        .stat-value { font-size: 2rem; font-weight: 700; color: var(--accent-purple); }
+        .stat-value.green { color: var(--accent-green); }
+        .stat-sub { color: var(--text-muted); font-size: 0.85rem; margin-top: 0.25rem; }
+        .tabs-container { border-bottom: 1px solid var(--border-color); }
+        .tabs { display: flex; padding: 0 2rem; gap: 0; overflow-x: auto; scrollbar-width: none; }
+        .tabs::-webkit-scrollbar { display: none; }
+        .tab { padding: 1rem 1.5rem; color: var(--text-secondary); cursor: pointer; border-bottom: 2px solid transparent; transition: all 0.3s; white-space: nowrap; }
+        .tab:hover { color: var(--text-primary); }
+        .tab.active { color: var(--accent-purple); border-bottom-color: var(--accent-purple); }
+
+        /* === MOBILE ONLY === */
+        @media (max-width: 768px) {
+            .profile-section { padding: 1.25rem 1rem; }
+            .profile-card { flex-direction: column; align-items: center; text-align: center; gap: 1rem; }
+            .profile-avatar { width: 100px; height: 100px; }
+            .profile-info { width: 100%; min-width: unset; }
+            .profile-name-row { justify-content: center; gap: 0.5rem; margin-bottom: 0.4rem; }
+            .profile-name { font-size: 1.6rem; }
+            .steam-level { font-size: 0.8rem; padding: 0.2rem 0.6rem; }
+            .profile-status { justify-content: center; }
+            .profile-playtime { font-size: 1.3rem; margin-top: 0.75rem; }
+            .follower-stats { justify-content: center; }
+            .profile-actions { justify-content: center; }
+            .stats-section { padding: 1rem; }
+            .stats-grid { grid-template-columns: repeat(2, 1fr); gap: 0.75rem; }
+            .stat-card { padding: 1rem; }
+            .stat-label { font-size: 0.7rem; margin-bottom: 0.4rem; }
+            .stat-value { font-size: 1.5rem; }
+            .stat-sub { font-size: 0.75rem; }
+            .tabs { padding: 0 0.5rem; -webkit-overflow-scrolling: touch; }
+            .tab { padding: 0.75rem 1rem; font-size: 0.85rem; }
+        }
+        .tab-content { display: none; padding: 2rem; }
+        .tab-content.active { display: block; }
+
+        /* Achievement Flip Cards */
+        .achievements-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+            gap: 1.5rem;
+        }
+
+        .achievement-card {
+            perspective: 1000px;
+            height: 280px;
+            cursor: pointer;
+        }
+
+        .achievement-card-inner {
+            position: relative;
+            width: 100%;
+            height: 100%;
+            transition: transform 0.6s;
+            transform-style: preserve-3d;
+        }
+
+        .achievement-card.flipped .achievement-card-inner {
+            transform: rotateY(180deg);
+        }
+
+        .achievement-card-front, .achievement-card-back {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            backface-visibility: hidden;
+            border-radius: 12px;
+            border: 1px solid var(--border-color);
+            background: var(--bg-secondary);
+            overflow: hidden;
+        }
+
+        .achievement-card-front {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 1.5rem;
+        }
+
+        .achievement-card-front img {
+            width: 100px;
+            height: 100px;
+            border-radius: 8px;
+            margin-bottom: 1rem;
+            box-shadow: 0 4px 20px rgba(0,0,0,0.3);
+        }
+
+        .achievement-card-front .ach-name {
+            font-weight: 600;
+            font-size: 0.95rem;
+            text-align: center;
+            margin-bottom: 0.5rem;
+            line-height: 1.3;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .achievement-card-front .ach-game {
+            font-size: 0.75rem;
+            color: var(--text-muted);
+            text-align: center;
+            display: -webkit-box;
+            -webkit-line-clamp: 2;
+            -webkit-box-orient: vertical;
+            overflow: hidden;
+        }
+
+        .achievement-card-front .chip-icon {
+            position: absolute;
+            bottom: 1rem;
+            width: 40px;
+            height: 30px;
+            background: linear-gradient(135deg, #d4af37, #f5d87a);
+            border-radius: 4px;
+        }
+
+        .achievement-card-back {
+            transform: rotateY(180deg);
+            display: flex;
+            flex-direction: column;
+            padding: 1.5rem;
+            background: linear-gradient(135deg, var(--bg-secondary), var(--bg-tertiary));
+        }
+
+        .achievement-card-back .back-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 1rem;
+        }
+
+        .achievement-card-back .rarity-badge {
+            background: var(--accent-purple);
+            padding: 0.25rem 0.75rem;
+            border-radius: 12px;
+            font-size: 0.8rem;
+            font-weight: 600;
+        }
+
+        .achievement-card-back .rarity-badge.rare {
+            background: linear-gradient(135deg, #d4af37, #f5d87a);
+            color: #000;
+        }
+
+        .achievement-card-back .unlock-date {
+            font-size: 0.8rem;
+            color: var(--text-secondary);
+        }
+
+        .achievement-card-back .back-title {
+            font-weight: 600;
+            font-size: 1rem;
+            margin-bottom: 0.75rem;
+        }
+
+        .achievement-card-back .back-desc {
+            font-size: 0.85rem;
+            color: var(--text-secondary);
+            line-height: 1.5;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        .achievement-card-back .back-game {
+            font-size: 0.75rem;
+            color: var(--accent-purple);
+            margin-top: auto;
+            padding-top: 1rem;
+            border-top: 1px solid var(--border-color);
+        }
+
+        .achievement-card:hover .achievement-card-front {
+            border-color: var(--accent-purple);
+            box-shadow: 0 0 20px var(--glow-purple);
+        }
+
+        .achievements-filter { display: flex; gap: 0.5rem; margin-bottom: 1.5rem; flex-wrap: wrap; }
+        .filter-btn { background: var(--bg-secondary); border: 1px solid var(--border-color); color: var(--text-secondary); padding: 0.5rem 1rem; border-radius: 20px; font-family: inherit; font-size: 0.85rem; cursor: pointer; transition: all 0.3s; }
+        .filter-btn:hover, .filter-btn.active { border-color: var(--accent-purple); color: var(--accent-purple); }
+        .filter-btn.active { background: var(--accent-purple); color: white; }
+
+        .library-controls { display: flex; gap: 1rem; margin-bottom: 1.5rem; }
+        .library-view-btn { background: var(--bg-secondary); border: 1px solid var(--border-color); color: var(--text-secondary); padding: 0.5rem 1rem; border-radius: 6px; font-family: inherit; cursor: pointer; transition: all 0.3s; }
+        .library-view-btn.active { background: var(--accent-purple); border-color: var(--accent-purple); color: white; }
+        .library-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1rem; }
+        .library-card { background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 8px; overflow: hidden; transition: all 0.3s; cursor: pointer; }
+        .library-card:hover { border-color: var(--accent-purple); transform: translateY(-4px); box-shadow: 0 10px 30px rgba(0,0,0,0.3); }
+        .library-card img { width: 100%; height: 94px; object-fit: cover; }
+        .library-card-info { padding: 0.75rem; }
+        .library-card-name { font-size: 0.85rem; font-weight: 500; margin-bottom: 0.25rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .library-card-playtime { color: var(--text-secondary); font-size: 0.75rem; }
+        .slideshow-container { display: none; position: relative; width: 100%; max-width: 800px; margin: 0 auto; }
+        .slideshow-container.active { display: block; }
+        .slideshow-image { width: 100%; border-radius: 8px; }
+        .slideshow-info { position: absolute; bottom: 0; left: 0; right: 0; padding: 2rem; background: linear-gradient(transparent, rgba(0,0,0,0.9)); border-radius: 0 0 8px 8px; }
+        .slideshow-name { font-size: 1.5rem; font-weight: 600; margin-bottom: 0.5rem; }
+        .slideshow-playtime { color: var(--text-secondary); }
+        .slideshow-nav { position: absolute; top: 50%; transform: translateY(-50%); background: var(--bg-secondary); border: none; color: var(--text-primary); width: 40px; height: 40px; border-radius: 50%; cursor: pointer; font-size: 1.2rem; display: flex; align-items: center; justify-content: center; }
+        .slideshow-nav.prev { left: 1rem; }
+        .slideshow-nav.next { right: 1rem; }
+
+        .friends-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 1rem; }
+        .friend-card { display: flex; align-items: center; gap: 1rem; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 8px; padding: 1rem; cursor: pointer; transition: all 0.3s; }
+        .friend-card:hover { border-color: var(--accent-purple); }
+        .friend-card img { width: 48px; height: 48px; border-radius: 6px; }
+        .friend-info { flex: 1; min-width: 0; }
+        .friend-name { font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .friend-status { display: flex; align-items: center; gap: 0.5rem; color: var(--text-secondary); font-size: 0.85rem; }
+        .friend-game { color: var(--accent-green); font-size: 0.8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+        .activity-list { display: flex; flex-direction: column; gap: 1rem; }
+        .activity-item { display: flex; align-items: center; gap: 1rem; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 8px; padding: 1rem; }
+        .activity-item img { width: 120px; height: 45px; object-fit: cover; border-radius: 4px; }
+        .activity-info { flex: 1; }
+        .activity-name { font-weight: 500; margin-bottom: 0.25rem; }
+        .activity-time { color: var(--accent-purple); font-weight: 600; }
+        .activity-time span { color: var(--text-secondary); font-weight: 400; }
+
+        /* Matrix Transition Overlay */
+        #matrix-overlay {
+            position: fixed; inset: 0; z-index: 999;
+            background: var(--bg-primary);
+            display: none; overflow: hidden;
+            pointer-events: none;
+        }
+        #matrix-overlay.active { display: block; }
+        #matrix-canvas { width: 100%; height: 100%; }
+
+        .loading { display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 4rem; color: var(--text-secondary); }
+        .loading-spinner { width: 40px; height: 40px; border: 3px solid var(--border-color); border-top-color: var(--accent-purple); border-radius: 50%; animation: spin 1s linear infinite; margin-bottom: 1rem; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        ::-webkit-scrollbar { width: 8px; height: 8px; }
+        ::-webkit-scrollbar-track { background: var(--bg-secondary); }
+        ::-webkit-scrollbar-thumb { background: var(--border-color); border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: var(--accent-purple); }
+
+        .dev-badge {
+            display: inline-flex; align-items: center; gap: 0.3rem;
+            background: linear-gradient(135deg, #d4af37, #f5d87a);
+            color: #000; font-size: 0.65rem; font-weight: 700;
+            padding: 0.15rem 0.5rem; border-radius: 10px;
+            text-transform: uppercase; letter-spacing: 0.5px;
+            box-shadow: 0 2px 8px rgba(212,175,55,0.4);
+            vertical-align: middle; margin-left: 0.4rem;
+        }
+
+        .developers-section {
+            display: flex; gap: 1rem; margin-top: 2rem; flex-wrap: wrap; justify-content: center;
+        }
+        .dev-profile-card {
+            display: flex; align-items: center; gap: 0.6rem;
+            background: var(--bg-secondary); border: 1px solid var(--border-color);
+            padding: 0.5rem 1rem 0.5rem 0.5rem; border-radius: 10px;
+            cursor: pointer; transition: all 0.3s;
+        }
+        .dev-profile-card:hover { border-color: #d4af37; box-shadow: 0 0 16px rgba(212,175,55,0.25); }
+        .dev-profile-card img { width: 36px; height: 36px; border-radius: 6px; border: 2px solid #d4af37; }
+        .dev-profile-card .dev-info .dev-name { font-size: 0.9rem; font-weight: 600; }
+        .dev-profile-card .dev-info .dev-label { font-size: 0.7rem; color: var(--text-muted); }
+
+        .footer-credit {
+            margin-top: 2.5rem; font-size: 0.75rem; color: var(--text-muted);
+            text-align: center; letter-spacing: 1px;
+        }
+        .footer-credit span { color: var(--accent-purple); }
+
+        .steam-ach-open-btn {
+            display: inline-flex; align-items: center; gap: 0.6rem;
+            background: linear-gradient(135deg, #1b2838, #2a475e);
+            border: 2px solid #66c0f4; color: #66c0f4;
+            padding: 0.65rem 1.5rem; border-radius: 8px;
+            font-family: inherit; font-size: 0.95rem; font-weight: 600;
+            cursor: pointer; text-decoration: none; transition: all 0.3s;
+            margin-bottom: 1.5rem;
+        }
+        .steam-ach-open-btn:hover { background: #66c0f4; color: #1b2838; box-shadow: 0 0 20px rgba(102,192,244,0.4); }
+
+        .ach-games-grid {
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 1rem;
+        }
+        .ach-game-card {
+            background: var(--bg-secondary); border: 1px solid var(--border-color);
+            border-radius: 10px; overflow: hidden; cursor: pointer; transition: all 0.2s;
+            text-decoration: none; color: inherit;
+        }
+        .ach-game-card:hover { border-color: var(--accent-purple); transform: translateY(-2px); box-shadow: 0 8px 24px rgba(0,0,0,0.3); }
+        .ach-game-card img { width: 100%; height: 80px; object-fit: cover; display: block; }
+        .ach-game-card-body { padding: 0.75rem; }
+        .ach-game-card-name { font-size: 0.9rem; font-weight: 600; margin-bottom: 0.4rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .ach-game-progress-bar { background: var(--bg-tertiary); border-radius: 4px; height: 6px; margin-bottom: 0.35rem; overflow: hidden; }
+        .ach-game-progress-fill { height: 100%; border-radius: 4px; background: linear-gradient(90deg, var(--accent-purple), var(--accent-blue)); transition: width 0.5s ease; }
+        .ach-game-card-stats { display: flex; justify-content: space-between; font-size: 0.75rem; color: var(--text-muted); }
+        .ach-game-card-stats .pct { color: var(--accent-purple); font-weight: 600; }
+        .ach-game-card.perfect .ach-game-progress-fill { background: linear-gradient(90deg, #d4af37, #f5d87a); }
+        .ach-game-card.perfect { border-color: #d4af3744; }
+
+        .ach-summary-bar { display: flex; gap: 1rem; margin-bottom: 1.5rem; flex-wrap: wrap; align-items: center; }
+        .ach-summary-stat { background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 8px; padding: 0.6rem 1.2rem; }
+        .ach-summary-stat .val { font-size: 1.3rem; font-weight: 700; color: var(--accent-purple); }
+        .ach-summary-stat .lbl { font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; }
+        .ach-filter-row { display: flex; gap: 0.5rem; margin-bottom: 1.25rem; flex-wrap: wrap; }
+
+        .steam-ach-game-block { margin-bottom: 2rem; }
+        .steam-ach-game-header { display: flex; align-items: center; gap: 1rem; margin-bottom: 1rem; padding-bottom: 0.75rem; border-bottom: 1px solid var(--border-color); }
+        .steam-ach-game-header img { width: 80px; height: 30px; object-fit: cover; border-radius: 4px; }
+        .steam-ach-game-title { font-weight: 600; font-size: 1rem; }
+        .steam-ach-game-count { font-size: 0.8rem; color: var(--accent-purple); }
+        .steam-ach-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 0.75rem; }
+        .steam-ach-item { display: flex; align-items: center; gap: 0.75rem; background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 8px; padding: 0.75rem; transition: all 0.2s; }
+        .steam-ach-item:hover { border-color: var(--accent-purple); }
+        .steam-ach-item img { width: 48px; height: 48px; border-radius: 6px; flex-shrink: 0; }
+        .steam-ach-item-info { flex: 1; min-width: 0; }
+        .steam-ach-item-name { font-size: 0.85rem; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .steam-ach-item-desc { font-size: 0.75rem; color: var(--text-secondary); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 0.15rem; }
+        .steam-ach-item-rarity { font-size: 0.7rem; color: var(--text-muted); margin-top: 0.25rem; }
+        .steam-ach-item-rarity.rare-badge { color: #d4af37; }
+        .steam-ach-date { font-size: 0.7rem; color: var(--text-muted); flex-shrink: 0; text-align: right; }
+        .steam-ach-summary { display: flex; gap: 1rem; margin-bottom: 1.5rem; flex-wrap: wrap; }
+        .steam-ach-stat { background: var(--bg-secondary); border: 1px solid var(--border-color); border-radius: 8px; padding: 0.75rem 1.25rem; }
+        .steam-ach-stat .val { font-size: 1.4rem; font-weight: 700; color: var(--accent-purple); }
+        .steam-ach-stat .lbl { font-size: 0.75rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; }
+        .steam-ach-filter { display: flex; gap: 0.5rem; margin-bottom: 1.25rem; flex-wrap: wrap; }
+
+        /* Buried Games */
+        .buried-header-bar {
+            display: flex; align-items: center; gap: 1.5rem; margin-bottom: 2rem; flex-wrap: wrap;
+        }
+        .buried-shame-score {
+            display: flex; flex-direction: column; align-items: center; justify-content: center;
+            background: linear-gradient(135deg, #1a0a0a, #2d1010);
+            border: 2px solid #6b1a1a; border-radius: 12px;
+            padding: 1rem 1.5rem; min-width: 120px;
+        }
+        .buried-shame-score .shame-val {
+            font-size: 2.5rem; font-weight: 700; color: #ef4444; line-height: 1;
+        }
+        .buried-shame-score .shame-lbl {
+            font-size: 0.65rem; color: #888; text-transform: uppercase; letter-spacing: 1px; margin-top: 0.3rem;
+        }
+        .buried-stats-row {
+            display: flex; gap: 1rem; flex-wrap: wrap;
+        }
+        .buried-stat {
+            background: var(--bg-secondary); border: 1px solid var(--border-color);
+            border-radius: 8px; padding: 0.6rem 1.2rem;
+        }
+        .buried-stat .val { font-size: 1.3rem; font-weight: 700; color: var(--accent-red); }
+        .buried-stat .lbl { font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; }
+
+        .buried-filter-row { display: flex; gap: 0.5rem; margin-bottom: 1.5rem; flex-wrap: wrap; }
+
+        .buried-grid {
+            display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1rem;
+        }
+        .buried-card {
+            background: var(--bg-secondary); border: 1px solid #2d1a1a;
+            border-radius: 10px; overflow: hidden; transition: all 0.3s; position: relative;
+        }
+        .buried-card:hover { border-color: #6b1a1a; transform: translateY(-2px); box-shadow: 0 8px 24px rgba(100,0,0,0.3); }
+        .buried-card-img {
+            width: 100%; height: 80px; object-fit: cover; display: block;
+            filter: grayscale(60%) brightness(0.6);
+            transition: filter 0.3s;
+        }
+        .buried-card:hover .buried-card-img { filter: grayscale(20%) brightness(0.8); }
+        .buried-card-body { padding: 0.75rem; }
+        .buried-card-name {
+            font-size: 0.9rem; font-weight: 600; margin-bottom: 0.4rem;
+            white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+        }
+        .buried-card-reason {
+            font-size: 0.75rem; color: #ef4444; margin-bottom: 0.5rem; opacity: 0.85;
+        }
+        .buried-shame-bar {
+            background: #1a0a0a; border-radius: 4px; height: 5px; overflow: hidden;
+        }
+        .buried-shame-fill {
+            height: 100%; border-radius: 4px;
+            background: linear-gradient(90deg, #7f1d1d, #ef4444);
+            transition: width 0.5s ease;
+        }
+        .buried-shame-badge {
+            position: absolute; top: 0.5rem; right: 0.5rem;
+            background: rgba(0,0,0,0.75); border: 1px solid #6b1a1a;
+            color: #ef4444; font-size: 0.7rem; font-weight: 700;
+            padding: 0.15rem 0.5rem; border-radius: 6px;
+        }
+        .buried-empty {
+            text-align: center; padding: 4rem 2rem; color: var(--text-muted);
+        }
+        .buried-empty .big-emoji { font-size: 3rem; margin-bottom: 1rem; }
+        .buried-category-badge {
+            display: inline-block; font-size: 0.65rem; font-weight: 700;
+            padding: 0.1rem 0.4rem; border-radius: 4px; margin-bottom: 0.35rem;
+            text-transform: uppercase; letter-spacing: 0.5px;
+        }
+        .buried-category-badge.unplayed { background: #450a0a; color: #fca5a5; }
+        .buried-category-badge.abandoned_early { background: #431407; color: #fed7aa; }
+        .buried-category-badge.forgotten { background: #1c1917; color: #a8a29e; }
+        .buried-category-badge.ancient { background: #0f172a; color: #94a3b8; }
+
+        /* Library Points */
+        .library-points {
+            display: inline-flex; align-items: center; gap: 0.4rem;
+            background: linear-gradient(135deg, #d4af37, #f5d87a);
+            color: #000; font-size: 0.85rem; font-weight: 700;
+            padding: 0.25rem 0.75rem; border-radius: 4px; height: 28px; box-sizing: border-box;
+            box-shadow: 0 2px 12px rgba(212,175,55,0.4);
+            cursor: help; position: relative;
+        }
+        .library-points .lp-icon { font-size: 0.85rem; }
+        .library-points-tooltip {
+            position: absolute; bottom: calc(100% + 8px); left: 50%; transform: translateX(-50%);
+            background: var(--bg-tertiary); border: 1px solid var(--border-color);
+            color: var(--text-primary); font-size: 0.75rem; font-weight: 400;
+            padding: 0.4rem 0.75rem; border-radius: 6px; white-space: nowrap;
+            pointer-events: none; opacity: 0; transition: opacity 0.2s;
+            z-index: 100;
+        }
+        .library-points:hover .library-points-tooltip { opacity: 1; }
+
+        /* Vibe Checker */
+        .vibe-section {
+            padding: 1.5rem 2rem; border-bottom: 1px solid var(--border-color);
+        }
+        .vibe-header {
+            display: flex; align-items: center; gap: 0.75rem; margin-bottom: 1rem;
+        }
+        .vibe-title { font-size: 1rem; font-weight: 600; color: var(--text-secondary); text-transform: uppercase; letter-spacing: 1px; }
+        .vibe-empty { color: var(--text-muted); font-size: 0.9rem; padding: 1rem 0; }
+        .vibe-now-playing {
+            display: flex; align-items: center; gap: 0.75rem;
+            background: linear-gradient(135deg, rgba(59,130,246,0.1), rgba(168,85,247,0.1));
+            border: 1px solid rgba(59,130,246,0.3); border-radius: 10px;
+            padding: 0.75rem 1rem; margin-bottom: 1rem;
+        }
+        .vibe-now-playing img { width: 120px; height: 45px; object-fit: cover; border-radius: 4px; }
+        .vibe-now-playing-info .label { font-size: 0.7rem; color: var(--accent-blue); text-transform: uppercase; letter-spacing: 1px; }
+        .vibe-now-playing-info .game { font-size: 1rem; font-weight: 600; }
+        .vibe-now-playing-info .genre { font-size: 0.8rem; color: var(--text-secondary); margin-top: 0.25rem; }
+
+        /* Genre tag cloud */
+        .vibe-tag-cloud { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: center; }
+        .vibe-genre-pill {
+            display: inline-flex; align-items: center; gap: 0.35rem;
+            padding: 0.4rem 1rem; border-radius: 20px;
+            font-size: 0.85rem; font-weight: 600; border: 2px solid transparent;
+            transition: all 0.2s; cursor: default;
+        }
+        .vibe-genre-pill.size-lg { font-size: 1.1rem; padding: 0.55rem 1.3rem; }
+        .vibe-genre-pill.size-md { font-size: 0.95rem; padding: 0.45rem 1.1rem; }
+        .vibe-genre-pill.size-sm { font-size: 0.8rem; padding: 0.35rem 0.85rem; opacity: 0.75; }
+        .vibe-genre-pill.soulslike { background: rgba(239,68,68,0.15); border-color: rgba(239,68,68,0.4); color: #ef4444; }
+        .vibe-genre-pill.fps      { background: rgba(249,115,22,0.15); border-color: rgba(249,115,22,0.4); color: #f97316; }
+        .vibe-genre-pill.horror   { background: rgba(139,92,246,0.15); border-color: rgba(139,92,246,0.4); color: #8b5cf6; }
+        .vibe-genre-pill.rpg      { background: rgba(234,179,8,0.15);  border-color: rgba(234,179,8,0.4);  color: #eab308; }
+        .vibe-genre-pill.strategy { background: rgba(59,130,246,0.15); border-color: rgba(59,130,246,0.4); color: #3b82f6; }
+        .vibe-genre-pill.survival { background: rgba(34,197,94,0.15);  border-color: rgba(34,197,94,0.4);  color: #22c55e; }
+        .vibe-genre-pill.racing   { background: rgba(236,72,153,0.15); border-color: rgba(236,72,153,0.4); color: #ec4899; }
+        .vibe-genre-pill.sports   { background: rgba(20,184,166,0.15); border-color: rgba(20,184,166,0.4); color: #14b8a6; }
+        .vibe-genre-pill.indie    { background: rgba(168,85,247,0.15); border-color: rgba(168,85,247,0.4); color: #a855f7; }
+        .vibe-sub-label { font-size: 0.75rem; color: var(--text-muted); margin-top: 0.75rem; }
+
+        .steam-link-btn {
+            display: inline-flex; align-items: center; gap: 0.5rem;
+            background: linear-gradient(135deg, #1b2838, #2a475e);
+            border: 1px solid #66c0f4; color: #66c0f4;
+            padding: 0.5rem 1rem; border-radius: 6px;
+            font-family: inherit; font-size: 0.8rem; cursor: pointer;
+            text-decoration: none; transition: all 0.3s;
+        }
+        .steam-link-btn:hover { background: #66c0f4; color: #1b2838; box-shadow: 0 0 15px rgba(102,192,244,0.4); }
+
+        /* Steam Login */
+        .steam-login-btn {
+            display: inline-flex; align-items: center; gap: 0.6rem;
+            background: linear-gradient(135deg, #1b2838, #2a475e);
+            border: 2px solid #66c0f4; color: #66c0f4;
+            padding: 0.65rem 1.5rem; border-radius: 8px;
+            font-family: inherit; font-size: 0.95rem; font-weight: 600;
+            cursor: pointer; text-decoration: none; transition: all 0.3s;
+            margin-bottom: 1.5rem;
+        }
+        .steam-login-btn:hover { background: #66c0f4; color: #1b2838; box-shadow: 0 0 20px rgba(102,192,244,0.4); }
+        .steam-login-btn .steam-icon { font-size: 1.2rem; }
+
+        .user-corner {
+            display: none; align-items: center; gap: 0.75rem;
+            background: var(--bg-secondary); border: 1px solid var(--border-color);
+            padding: 0.5rem 1rem 0.5rem 0.5rem; border-radius: 8px;
+            transition: all 0.3s; margin-bottom: 1rem;
+        }
+        .user-corner img { width: 36px; height: 36px; border-radius: 4px; border: 2px solid #66c0f4; }
+        .user-corner-info .name { font-size: 0.9rem; font-weight: 600; }
+        .user-corner-info .label { font-size: 0.7rem; color: #66c0f4; }
+        .user-corner-actions { display: flex; gap: 0.4rem; margin-left: 0.5rem; }
+        .user-corner-btn {
+            background: transparent; border: 1px solid var(--border-color); color: var(--text-muted);
+            padding: 0.25rem 0.6rem; border-radius: 4px; font-family: inherit; font-size: 0.7rem;
+            cursor: pointer; transition: all 0.2s;
+        }
+        .user-corner-btn:hover { border-color: var(--accent-purple); color: var(--text-primary); }
+        .user-corner-btn.view { border-color: #66c0f4; color: #66c0f4; }
+        .user-corner-btn.view:hover { background: #66c0f4; color: #1b2838; }
+        .user-corner-btn.logout { border-color: var(--accent-red); color: var(--accent-red); }
+        .user-corner-btn.logout:hover { background: var(--accent-red); color: white; }
+
+        /* Header login display */
+        .header-user {
+            display: flex; align-items: center; gap: 0.5rem;
+            background: var(--bg-secondary); border: 1px solid #66c0f438;
+            padding: 0.35rem 0.75rem 0.35rem 0.4rem; border-radius: 6px;
+            cursor: pointer; transition: all 0.2s;
+        }
+        .header-user:hover { border-color: #66c0f4; }
+        .header-user img { width: 26px; height: 26px; border-radius: 3px; }
+        .header-user span { font-size: 0.8rem; color: #66c0f4; font-weight: 500; }
+
+        /* Leaderboard */
+        .leaderboard-section {
+            width: 100%; max-width: 900px; margin-top: 2.5rem;
+        }
+        .leaderboard-tabs {
+            display: flex; gap: 0; border-bottom: 1px solid var(--border-color); margin-bottom: 1.5rem;
+        }
+        .lb-tab {
+            padding: 0.65rem 1.5rem; color: var(--text-secondary); cursor: pointer;
+            border-bottom: 2px solid transparent; transition: all 0.2s; font-size: 0.9rem;
+        }
+        .lb-tab:hover { color: var(--text-primary); }
+        .lb-tab.active { color: var(--accent-purple); border-bottom-color: var(--accent-purple); }
+        .lb-content { display: none; }
+        .lb-content.active { display: block; }
+        .lb-row {
+            display: flex; align-items: center; gap: 0.75rem;
+            padding: 0.6rem 0.75rem; border-radius: 8px; cursor: pointer;
+            transition: background 0.15s; border: 1px solid transparent;
+        }
+        .lb-row:hover { background: var(--bg-secondary); border-color: var(--border-color); }
+        .lb-rank {
+            width: 28px; text-align: center; font-weight: 700; font-size: 0.9rem; flex-shrink: 0;
+            color: var(--text-muted);
+        }
+        .lb-rank.gold { color: #d4af37; }
+        .lb-rank.silver { color: #9e9e9e; }
+        .lb-rank.bronze { color: #cd7f32; }
+        .lb-avatar { width: 36px; height: 36px; border-radius: 6px; flex-shrink: 0; object-fit: cover; }
+        .lb-name { flex: 1; font-size: 0.9rem; font-weight: 500; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .lb-score {
+            font-size: 0.9rem; font-weight: 700; flex-shrink: 0;
+        }
+        .lb-score.lp { color: #d4af37; }
+        .lb-score.value { color: var(--accent-green); }
+        .lb-loading { color: var(--text-muted); font-size: 0.85rem; padding: 1rem 0; text-align: center; }
+        .lb-empty { color: var(--text-muted); font-size: 0.85rem; padding: 2rem 0; text-align: center; }
+
+        .dev-badge-main {
+            display: inline-flex; align-items: center; gap: 0.3rem;
+            background: linear-gradient(135deg, #a855f7, #7c3aed);
+            color: #fff; font-size: 0.65rem; font-weight: 700;
+            padding: 0.15rem 0.5rem; border-radius: 10px;
+            text-transform: uppercase; letter-spacing: 0.5px;
+            box-shadow: 0 2px 8px rgba(168,85,247,0.5);
+            vertical-align: middle; margin-left: 0.4rem;
+        }
+
+        .developers-label { font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 0.5rem; text-align: center; }
+
+        @media (max-width: 768px) {
+            .start-logo, .boot-logo { font-size: 3rem; }
+            .profile-card { justify-content: center; text-align: center; }
+            .profile-info { display: flex; flex-direction: column; align-items: center; }
+            .header { padding: 1rem; }
+            .tabs { padding: 0 1rem; }
+            .tab { padding: 0.75rem 1rem; font-size: 0.85rem; }
+            .achievements-grid { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); }
+        }
+    </style>
+</head>
+<body>
+    <div id="bootscreen">
+        <div class="boot-logo"><span class="logo-text">steam</span><span class="exe">library</span></div>
+        <div class="boot-lines">
+            <div class="boot-line">$ booting steamlibrary... <span class="status">[OK]</span></div>
+            <div class="boot-line">$ loading modules... <span class="status">[OK]</span></div>
+            <div class="boot-line">$ connecting to steam api... <span class="status">[OK]</span></div>
+            <div class="boot-line">$ initializing ui... <span class="status">[OK]</span></div>
+        </div>
+        <button class="enter-btn" onclick="enterApp()">[ ENTER ]</button>
+    </div>
+
+    <div id="startscreen">
+        <!-- User corner top-left (logged in) -->
+        <div class="user-corner" id="user-corner">
+            <img id="user-corner-avatar" src="" alt="">
+            <div class="user-corner-info">
+                <div class="label">Logged in as</div>
+                <div class="name" id="user-corner-name"></div>
+            </div>
+            <div class="user-corner-actions">
+                <button class="user-corner-btn view" id="user-corner-view" onclick="">View</button>
+                <button class="user-corner-btn logout" onclick="window.location='/auth/logout'">Logout</button>
+            </div>
+        </div>
+        <div class="start-logo"><span>steam</span><span class="exe">library</span></div>
+        <div class="version-tag">library-0.2.2</div>
+        <div id="auth-section" style="margin-bottom:0.5rem;"></div>
+        <div class="online-players-display">
+            <span class="online-dot"></span>
+            <span id="online-players-count">Loading...</span> players online on Steam
+        </div>
+        <div class="search-container">
+            <div class="search-box">
+                <input type="text" id="search-input" placeholder="Enter SteamID64..." maxlength="17" onkeypress="if(event.key==='Enter')searchProfile()">
+                <button onclick="searchProfile()">ANALYZE</button>
+            </div>
+            <div class="search-error" id="search-error"></div>
+            <div class="search-hint">Only SteamID64 (17 digits) • No URLs or vanity names</div>
+        </div>
+        <div class="pinned-section" id="pinned-section" style="display: none;">
+            <div class="section-title">📌 Pinned Profiles</div>
+            <div class="profile-chips" id="pinned-chips"></div>
+        </div>
+        <div class="history-section" id="history-section" style="display: none;">
+            <div class="section-title">🕘 Recent Searches</div>
+            <div class="profile-chips" id="history-chips"></div>
+        </div>
+
+        <div class="following-section" id="following-section" style="display: none;">
+            <div class="section-title">👥 Following</div>
+            <div class="following-search">
+                <input type="text" id="following-search-input" placeholder="Search following..." oninput="filterFollowingList(this.value)">
+            </div>
+            <div class="following-list" id="following-list"></div>
+        </div>
+
+        <div class="leaderboard-section">
+            <div class="leaderboard-tabs">
+                <div class="lb-tab active" onclick="switchLbTab('lp')">📚 Top 50 Library Points</div>
+                <div class="lb-tab" onclick="switchLbTab('value')">💰 Top 50 Account Value</div>
+            </div>
+            <div class="lb-content active" id="lb-lp">
+                <div class="lb-loading">Loading leaderboard...</div>
+            </div>
+            <div class="lb-content" id="lb-value">
+                <div class="lb-loading">Loading leaderboard...</div>
+            </div>
+        </div>
+
+        <div class="developers-label">👨‍💻 The Team</div>
+        <div class="developers-section" id="dev-profiles-section">
+            <div class="dev-profile-card" id="dev-card-scrubdeddi" onclick="loadProfile('76561199695372929')">
+                <img id="dev-avatar-scrubdeddi" src="" alt="scrubdeddi" style="border-color: var(--accent-purple);">
+                <div class="dev-info">
+                    <div class="dev-name" id="dev-name-scrubdeddi">scrubdeddi <span class="dev-badge-main">👑 MAIN DEV</span></div>
+                    <div class="dev-label">Lead Developer</div>
+                </div>
+            </div>
+            <div class="dev-profile-card" id="dev-card-domi" onclick="loadProfile('76561199235603806')">
+                <img id="dev-avatar-domi" src="" alt="Domi">
+                <div class="dev-info">
+                    <div class="dev-name" id="dev-name-domi">Domi <span class="dev-badge">🔨 DEV</span></div>
+                    <div class="dev-label">Co-Developer</div>
+                </div>
+            </div>
+        </div>
+
+
+    </div>
+
+    <!-- Matrix Transition -->
+    <div id="matrix-overlay">
+        <canvas id="matrix-canvas"></canvas>
+    </div>
+
+    <div id="dashboard">
+        <header class="header">
+            <div class="header-logo" onclick="goHome()"><span>steam</span><span class="exe">library</span></div>
+            <div class="header-right">
+                <div id="header-user-display" style="display:none;" class="header-user" onclick="if(loggedInUser) loadProfile(loggedInUser.steamid)">
+                    <img id="header-user-avatar" src="" alt="">
+                    <span id="header-user-name"></span>
+                </div>
+                <div class="settings-wrapper">
+                    <button class="settings-btn" onclick="toggleSettings()">⚙️</button>
+                    <div class="settings-dropdown" id="settings-dropdown">
+                        <button class="settings-item" id="theme-toggle" onclick="toggleTheme()">🌙 Dark Mode</button>
+                        <button class="settings-item" id="sound-toggle" onclick="toggleSound()">🔊 Sound</button>
+                        <button class="settings-item" onclick="toggleFullscreen(); toggleSettings()">⛶ Fullscreen</button>
+                        <button class="settings-item" onclick="if(loggedInUser){window.location.href='/auth/logout'}else{window.location.href='/auth/steam'}" id="auth-header-btn">🎮 Sign in</button>
+                    </div>
+                </div>
+            </div>
+        </header>
+
+        <section class="profile-section">
+            <div class="profile-card">
+                <img class="profile-avatar" id="profile-avatar" src="" alt="Avatar">
+                <div class="profile-info">
+                    <div class="profile-name-row">
+                        <span class="profile-name" id="profile-name">Loading...</span>
+                        <span class="steam-level" id="steam-level">Lvl 0</span>
+                        <span class="library-points" id="library-points" style="display:none;">
+                            <span class="lp-icon">📚</span>
+                            <span id="library-points-count">0</span> LP
+                            <span class="library-points-tooltip">Library Points — earned by 100%ing games</span>
+                        </span>
+                    </div>
+                    <div class="profile-status">
+                        <span class="status-dot" id="status-dot"></span>
+                        <span id="profile-status">Loading...</span>
+                    </div>
+                    <div class="profile-playtime" id="profile-playtime">0 <span>hours total playtime</span></div>
+                    <div class="follower-stats" id="follower-stats" style="display:none;">
+                        <div class="follower-stat" onclick="openFollowModal('followers')">
+                            <div class="fs-count" id="fs-followers">0</div>
+                            <div class="fs-label">Followers</div>
+                        </div>
+                        <div class="follower-stat" onclick="openFollowModal('following')">
+                            <div class="fs-count" id="fs-following">0</div>
+                            <div class="fs-label">Following</div>
+                        </div>
+                    </div>
+                    <div class="profile-actions">
+                        <button class="follow-btn" id="follow-btn" onclick="toggleFollow()" style="display:none;">➕ Follow</button>
+                        <a class="steam-link-btn" id="steam-profile-link" href="#" target="_blank" rel="noopener">🎮 Steam</a>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <section class="stats-section">
+            <div class="stats-grid">
+                <div class="stat-card"><div class="stat-label">Account Value</div><div class="stat-value green" id="stat-value">--</div><div class="stat-sub">EUR (current store prices)</div></div>
+                <div class="stat-card"><div class="stat-label">Total Games</div><div class="stat-value" id="stat-games">0</div><div class="stat-sub">owned</div></div>
+                <div class="stat-card"><div class="stat-label">Achievements</div><div class="stat-value" id="stat-achievements">--</div><div class="stat-sub" id="stat-achievements-total">loading...</div></div>
+                <div class="stat-card"><div class="stat-label">100% Games</div><div class="stat-value" id="stat-perfect">--</div><div class="stat-sub">perfect completions</div></div>
+            </div>
+        </section>
+
+        <!-- Vibe Checker -->
+        <section class="vibe-section">
+            <div class="vibe-header">
+                <span style="font-size:1.5rem;">🎭</span>
+                <span class="vibe-title">Vibe Checker</span>
+                <span id="vibe-now-badge" style="display:none; font-size:0.75rem; background:var(--accent-blue); color:white; padding:0.2rem 0.6rem; border-radius:10px;">● LIVE</span>
+            </div>
+            <div id="vibe-now-playing-container"></div>
+            <div id="vibe-content-container">
+                <div class="loading"><div class="loading-spinner"></div>Loading vibe data...</div>
+            </div>
+        </section>
+
+        <div class="tabs-container">
+            <div class="tabs">
+                <div class="tab active" data-tab="activity" onclick="switchTab('activity')">🕒 Activity</div>
+                <div class="tab" data-tab="achievements" onclick="switchTab('achievements')">🏆 Achievements</div>
+                <div class="tab" data-tab="online" onclick="switchTab('online')">🌐 Online Now</div>
+                <div class="tab" data-tab="friends" onclick="switchTab('friends')">👥 Friends</div>
+                <div class="tab" data-tab="library" onclick="switchTab('library')">🎮 Library</div>
+                <div class="tab" data-tab="buried" onclick="switchTab('buried')">⚰️ Buried</div>
+            </div>
+        </div>
+
+        <div class="tab-content active" id="tab-activity"><div id="activity-container"><div class="loading"><div class="loading-spinner"></div>Loading activity...</div></div></div>
+        <div class="tab-content" id="tab-achievements">
+            <div id="achievements-container">
+                <div class="loading"><div class="loading-spinner"></div>Loading achievements...</div>
+            </div>
+        </div>
+        <div class="tab-content" id="tab-online"><div id="online-container"><div class="loading"><div class="loading-spinner"></div>Loading online friends...</div></div></div>
+        <div class="tab-content" id="tab-friends"><div id="friends-container"><div class="loading"><div class="loading-spinner"></div>Loading friends...</div></div></div>
+        <div class="tab-content" id="tab-library">
+            <div id="library-grid-container" class="library-grid"></div>
+        </div>
+        <div class="tab-content" id="tab-buried">
+            <div id="buried-container">
+                <div class="loading"><div class="loading-spinner"></div>Unearthing your shame...</div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Follow Modal -->
+    <div class="modal-overlay" id="follow-modal" onclick="if(event.target===this)closeFollowModal()">
+        <div class="modal-box">
+            <div class="modal-header">
+                <span id="follow-modal-title">Followers</span>
+                <button class="modal-close" onclick="closeFollowModal()">✕</button>
+            </div>
+            <div class="modal-list" id="follow-modal-list">
+                <div class="modal-empty">Loading...</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentSteamId = null;
+        let currentProfile = null;
+        let gamesData = null;
+        let achievementsData = null;
+        let friendsData = null;
+        let soundEnabled = true;
+        let isDarkMode = true;
+        let pinnedProfiles = JSON.parse(localStorage.getItem('pinnedProfiles') || '[]');
+        let searchHistory = JSON.parse(localStorage.getItem('searchHistory') || '[]');
+        let myProfile = JSON.parse(localStorage.getItem('myProfile') || 'null');
+        let slideshowIndex = 0;
+        let loggedInUser = null;
+
+        document.addEventListener('DOMContentLoaded', () => {
+            animateBoot();
+            loadOnlinePlayers();
+            checkAuthState();
+            // Handle auth redirect params
+            const params = new URLSearchParams(window.location.search);
+            if (params.get('auth') === 'success') {
+                window.history.replaceState({}, '', '/');
+            }
+        });
+
+        function animateBoot() {
+            const logoText = document.querySelector('.boot-logo .logo-text');
+            const lines = document.querySelectorAll('.boot-line');
+            const enterBtn = document.querySelector('.enter-btn');
+            const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789!@#$%^&*(){}[]|;:<>?,./~`';
+            let flickerCount = 0;
+            const flickerInterval = setInterval(() => {
+                if (flickerCount < 10) {
+                    let randomText = '';
+                    for (let i = 0; i < 3; i++) randomText += chars[Math.floor(Math.random() * chars.length)];
+                    logoText.textContent = randomText;
+                    flickerCount++;
+                } else {
+                    clearInterval(flickerInterval);
+                    logoText.textContent = 'steam';
+                    lines.forEach((line, i) => setTimeout(() => line.classList.add('visible'), i * 400));
+                    setTimeout(() => enterBtn.classList.add('visible'), lines.length * 400 + 300);
+                }
+            }, 50);
+        }
+
+        function loadOnlinePlayers() {
+            fetch('/api/online-players').then(r => r.json()).then(data => {
+                const count = data.online_players;
+                document.getElementById('online-players-count').textContent = count.toLocaleString('de-DE');
+            }).catch(() => { document.getElementById('online-players-count').textContent = '~28.000.000'; });
+        }
+
+        function checkAuthState() {
+            fetch('/api/me', {credentials: 'include'}).then(r => r.json()).then(data => {
+                if (data.logged_in) {
+                    loggedInUser = data;
+                    // Sync myProfile with logged-in user
+                    myProfile = { steamid: data.steamid, name: data.personaname, avatar: data.avatar };
+                    localStorage.setItem('myProfile', JSON.stringify(myProfile));
+                } else {
+                    loggedInUser = null;
+                }
+                renderAuthSection();
+                renderUserCorner();
+                renderHeaderUser();
+            }).catch(() => {});
+        }
+
+        function renderAuthSection() {
+            const el = document.getElementById('auth-section');
+            if (!el) return;
+            if (loggedInUser) {
+                el.innerHTML = '';
+            } else {
+                el.innerHTML = `<a class="steam-login-btn" href="/auth/steam"><span class="steam-icon">🎮</span> Sign in through Steam</a>`;
+            }
+        }
+
+        function renderUserCorner() {
+            const corner = document.getElementById('user-corner');
+            if (!corner) return;
+            if (loggedInUser) {
+                corner.style.display = 'flex';
+                document.getElementById('user-corner-avatar').src = loggedInUser.avatar || '';
+                document.getElementById('user-corner-name').textContent = loggedInUser.personaname || loggedInUser.steamid;
+                document.getElementById('user-corner-view').setAttribute('onclick', `loadProfile('${loggedInUser.steamid}')`);
+            } else {
+                corner.style.display = 'none';
+            }
+        }
+
+        function renderHeaderUser() {
+            const el = document.getElementById('header-user-display');
+            const authBtn = document.getElementById('auth-header-btn');
+            if (!el) return;
+            if (loggedInUser) {
+                el.style.display = 'flex';
+                document.getElementById('header-user-avatar').src = loggedInUser.avatar || '';
+                document.getElementById('header-user-name').textContent = loggedInUser.personaname || '';
+                if (authBtn) authBtn.textContent = '🚪 Logout';
+            } else {
+                el.style.display = 'none';
+                if (authBtn) authBtn.textContent = '🎮 Sign in with Steam';
+            }
+        }
+
+        function playClick() { if (soundEnabled) try { new Audio('data:audio/wav;base64,UklGRhwAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQgAAAAA').play(); } catch(e){} }
+
+        function enterApp() {
+            playClick();
+            document.getElementById('bootscreen').style.display = 'none';
+            document.getElementById('startscreen').style.display = 'flex';
+            updatePinnedDisplay();
+            updateHistoryDisplay();
+            loadDevProfiles();
+            loadLeaderboard();
+            renderAuthSection();
+            renderUserCorner();
+            loadFollowingSection();
+        }
+
+        let lbData = null;
+        let currentLbTab = 'lp';
+
+        function loadLeaderboard() {
+            fetch('/api/leaderboard').then(r => r.json()).then(data => {
+                lbData = data;
+                renderLbTab('lp');
+                renderLbTab('value');
+            }).catch(() => {
+                document.getElementById('lb-lp').innerHTML = '<div class="lb-empty">No data yet. Search profiles to populate the leaderboard.</div>';
+                document.getElementById('lb-value').innerHTML = '<div class="lb-empty">No data yet. Search profiles to populate the leaderboard.</div>';
+            });
+        }
+
+        function switchLbTab(tab) {
+            currentLbTab = tab;
+            document.querySelectorAll('.lb-tab').forEach(t => t.classList.toggle('active', t.getAttribute('onclick').includes(`'${tab}'`)));
+            document.querySelectorAll('.lb-content').forEach(c => c.classList.toggle('active', c.id === 'lb-' + tab));
+        }
+
+        function renderLbTab(tab) {
+            const container = document.getElementById('lb-' + tab);
+            if (!lbData) { container.innerHTML = '<div class="lb-empty">No data yet.</div>'; return; }
+            const rows = tab === 'lp' ? lbData.top_lp : lbData.top_value;
+            if (!rows || rows.length === 0) {
+                container.innerHTML = '<div class="lb-empty">No data yet — search profiles to populate the leaderboard! 🎮</div>';
+                return;
+            }
+            const rankClass = (i) => i === 0 ? 'gold' : i === 1 ? 'silver' : i === 2 ? 'bronze' : '';
+            const rankIcon = (i) => i === 0 ? '🥇' : i === 1 ? '🥈' : i === 2 ? '🥉' : `#${i+1}`;
+            container.innerHTML = rows.map((r, i) => `
+                <div class="lb-row" onclick="loadProfile('${r.steamid}')">
+                    <div class="lb-rank ${rankClass(i)}">${rankIcon(i)}</div>
+                    <img class="lb-avatar" src="${r.avatar || ''}" alt="" onerror="this.style.opacity='0.3'">
+                    <div class="lb-name">${escapeHtml(r.personaname || r.steamid)}</div>
+                    ${tab === 'lp'
+                        ? `<div class="lb-score lp">📚 ${r.library_points} LP</div>`
+                        : `<div class="lb-score value">€${r.account_value.toLocaleString('de-DE', {minimumFractionDigits: 2, maximumFractionDigits: 2})}</div>`
+                    }
+                </div>`).join('');
+        }
+
+        function loadDevProfiles() {
+            const devs = [
+                { steamid: '76561199695372929', avatarEl: 'dev-avatar-scrubdeddi', nameEl: 'dev-name-scrubdeddi', badge: '👑 MAIN DEV', badgeClass: 'dev-badge-main' },
+                { steamid: '76561199235603806', avatarEl: 'dev-avatar-domi', nameEl: 'dev-name-domi', badge: '🔨 DEV', badgeClass: 'dev-badge' }
+            ];
+            devs.forEach(dev => {
+                fetch(`/api/profile/${dev.steamid}`).then(r => r.json()).then(data => {
+                    if (data.avatar) document.getElementById(dev.avatarEl).src = data.avatar;
+                    if (data.personaname) {
+                        document.getElementById(dev.nameEl).innerHTML = escapeHtml(data.personaname) + ` <span class="${dev.badgeClass}">${dev.badge}</span>`;
+                    }
+                }).catch(() => {});
+            });
+        }
+
+        function goHome() {
+            playClick();
+            document.getElementById('dashboard').style.display = 'none';
+            document.getElementById('startscreen').style.display = 'flex';
+            loadOnlinePlayers();
+            loadLeaderboard();
+            renderAuthSection();
+            renderUserCorner();
+            loadFollowingSection();
+        }
+
+        function searchProfile() {
+            const input = document.getElementById('search-input');
+            const error = document.getElementById('search-error');
+            const steamId = input.value.trim();
+            if (!steamId) { error.textContent = 'Please enter a SteamID64'; error.style.display = 'block'; return; }
+            if (!/^\d{17}$/.test(steamId)) { error.textContent = 'SteamID64 must be exactly 17 digits'; error.style.display = 'block'; return; }
+            error.style.display = 'none';
+            playClick();
+            loadProfile(steamId);
+        }
+
+        function runMatrixTransition(callback) {
+            const overlay = document.getElementById('matrix-overlay');
+            const canvas = document.getElementById('matrix-canvas');
+            const ctx = canvas.getContext('2d');
+
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+
+            overlay.classList.add('active');
+
+            const cols = Math.floor(canvas.width / 16);
+            const drops = Array(cols).fill(0);
+            const chars = 'アイウエオカキクケコサシスセソタチツテトナニヌネノハヒフヘホマミムメモヤユヨラリルレロワヲン0123456789ABCDEF#@!?><{}[]';
+            const accentColor = getComputedStyle(document.documentElement).getPropertyValue('--accent-purple').trim() || '#a855f7';
+
+            let frame = 0;
+            const maxFrames = 35;
+
+            const interval = setInterval(() => {
+                frame++;
+                // Fade bg
+                ctx.fillStyle = 'rgba(13,17,23,0.18)';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+                ctx.font = '14px "JetBrains Mono", monospace';
+
+                drops.forEach((y, i) => {
+                    const char = chars[Math.floor(Math.random() * chars.length)];
+                    const alpha = frame < 15 ? frame / 15 : (maxFrames - frame) / 20;
+                    ctx.fillStyle = i % 7 === 0
+                        ? `rgba(255,255,255,${alpha})`
+                        : `${accentColor}${Math.floor(Math.max(0, Math.min(255, alpha * 255)).toString(16).padStart(2,'0'))}`;
+                    ctx.fillText(char, i * 16, y * 16);
+                    if (y * 16 > canvas.height && Math.random() > 0.92) drops[i] = 0;
+                    else drops[i]++;
+                });
+
+                if (frame >= maxFrames) {
+                    clearInterval(interval);
+                    overlay.classList.remove('active');
+                    ctx.clearRect(0, 0, canvas.width, canvas.height);
+                    callback();
+                }
+            }, 28);
+        }
+
+        function loadProfile(steamId) {
+            currentSteamId = steamId;
+            addToHistory(steamId);
+            playClick();
+            document.getElementById('startscreen').style.display = 'none';
+            document.getElementById('dashboard').style.display = 'block';
+            resetDashboard();
+            loadProfileData();
+            loadGamesData();
+            loadAchievementsData();
+            loadFriendsData();
+            loadRecentActivity();
+            loadAccountValue();
+            loadLibraryPoints();
+            loadVibeData();
+            loadFollowStatus();
+            loadBuriedGames();
+        }
+
+        function resetDashboard() {
+            document.getElementById('profile-name').textContent = 'Loading...';
+            document.getElementById('profile-status').textContent = 'Loading...';
+            document.getElementById('profile-playtime').innerHTML = '0 <span>hours total playtime</span>';
+            document.getElementById('stat-value').textContent = '--';
+            document.getElementById('stat-games').textContent = '0';
+            document.getElementById('stat-achievements').textContent = '--';
+            document.getElementById('stat-achievements-total').textContent = 'loading...';
+            document.getElementById('stat-perfect').textContent = '--';
+            document.getElementById('activity-container').innerHTML = '<div class="loading"><div class="loading-spinner"></div>Loading activity...</div>';
+            document.getElementById('achievements-container').innerHTML = '<div class="loading"><div class="loading-spinner"></div>Loading achievements... This may take a moment.</div>';
+            document.getElementById('online-container').innerHTML = '<div class="loading"><div class="loading-spinner"></div>Loading online friends...</div>';
+            document.getElementById('friends-container').innerHTML = '<div class="loading"><div class="loading-spinner"></div>Loading friends...</div>';
+            document.getElementById('library-grid-container').innerHTML = '';
+            document.getElementById('library-points').style.display = 'none';
+            document.getElementById('follower-stats').style.display = 'none';
+            document.getElementById('follow-btn').style.display = 'none';
+            document.getElementById('fs-followers').textContent = '0';
+            document.getElementById('fs-following').textContent = '0';
+            document.getElementById('vibe-now-playing-container').innerHTML = '';
+            document.getElementById('vibe-now-badge').style.display = 'none';
+            document.getElementById('vibe-content-container').innerHTML = '<div class="loading"><div class="loading-spinner"></div>Loading vibe data...</div>';
+            document.getElementById('buried-container').innerHTML = '<div class="loading"><div class="loading-spinner"></div>Unearthing your shame...</div>';
+        }
+
+        function loadProfileData() {
+            fetch(`/api/profile/${currentSteamId}`).then(r => r.json()).then(data => {
+                if (data.error) { alert('Error: ' + data.error); return; }
+                currentProfile = data;
+                document.getElementById('profile-avatar').src = data.avatar;
+                document.getElementById('profile-name').textContent = data.personaname;
+                document.getElementById('steam-level').textContent = 'Lvl ' + data.steam_level;
+                document.getElementById('profile-status').textContent = data.gameextrainfo ? `Playing ${data.gameextrainfo}` : data.status;
+                const dot = document.getElementById('status-dot');
+                dot.className = 'status-dot';
+                if (data.personastate === 0) dot.classList.add('offline');
+                else if (data.gameextrainfo) dot.classList.add('ingame');
+                else if (data.personastate === 3 || data.personastate === 4) dot.classList.add('away');
+                else dot.classList.add('online');
+                if (data.profileurl) {
+                    document.getElementById('steam-profile-link').href = data.profileurl;
+                }
+                updateHistoryWithProfile(currentSteamId, data);
+            }).catch(err => console.error('Profile error:', err));
+        }
+
+        function loadGamesData() {
+            fetch(`/api/games/${currentSteamId}`).then(r => r.json()).then(data => {
+                gamesData = data;
+                document.getElementById('stat-games').textContent = data.game_count;
+                document.getElementById('profile-playtime').innerHTML = `${data.total_playtime_hours.toLocaleString()} <span>hours total playtime</span>`;
+                renderLibrary();
+            }).catch(err => console.error('Games error:', err));
+        }
+
+        function loadAccountValue() {
+            document.getElementById('stat-value').textContent = '...';
+            fetch(`/api/value/${currentSteamId}`).then(r => r.json()).then(data => {
+                document.getElementById('stat-value').textContent = data.total_value.toLocaleString('de-DE', {minimumFractionDigits: 2, maximumFractionDigits: 2});
+            }).catch(err => { console.error('Value error:', err); document.getElementById('stat-value').textContent = '--'; });
+        }
+
+        function loadAchievementsData() {
+            const container = document.getElementById('achievements-container');
+            container.innerHTML = '<div class="loading"><div class="loading-spinner"></div>Loading achievements...</div>';
+            fetch(`/api/achievements_summary/${currentSteamId}`)
+                .then(r => r.json())
+                .then(data => {
+                    if (data.error) {
+                        container.innerHTML = `<div style="text-align:center;padding:2rem;"><p style="color:var(--text-muted);margin-bottom:1rem;">⚠️ ${data.error}</p><a class="steam-ach-open-btn" href="https://steamcommunity.com/profiles/${currentSteamId}/games/?tab=all" target="_blank" rel="noopener">🎮 View on Steam</a></div>`;
+                        return;
+                    }
+                    achievementsData = data;
+                    document.getElementById('stat-achievements').textContent = data.total_unlocked.toLocaleString();
+                    document.getElementById('stat-achievements-total').textContent = `of ${data.total_achievements.toLocaleString()} total`;
+                    document.getElementById('stat-perfect').textContent = data.perfect_games;
+                    renderAchievements('all');
+                })
+                .catch(() => {
+                    container.innerHTML = `<div style="text-align:center;padding:2rem;"><p style="color:var(--text-muted);margin-bottom:1rem;">Could not load achievements.</p><a class="steam-ach-open-btn" href="https://steamcommunity.com/profiles/${currentSteamId}/games/?tab=all" target="_blank" rel="noopener">🎮 View on Steam</a></div>`;
+                });
+        }
+
+        function renderAchievements(filter = 'all') {
+            const container = document.getElementById('achievements-container');
+            if (!achievementsData || !achievementsData.games || achievementsData.games.length === 0) {
+                container.innerHTML = `<div style="text-align:center;padding:2rem;"><p style="color:var(--text-muted);margin-bottom:1rem;">No achievement data found. Profile may be private.</p><a class="steam-ach-open-btn" href="https://steamcommunity.com/profiles/${currentSteamId}/games/?tab=all" target="_blank" rel="noopener">🎮 View on Steam</a></div>`;
+                return;
+            }
+            let games = [...achievementsData.games];
+            if (filter === 'perfect') games = games.filter(g => g.completed > 0 && g.completed === g.total);
+            if (filter === 'inprogress') games = games.filter(g => g.completed > 0 && g.completed < g.total);
+            if (games.length === 0) { container.innerHTML = '<div class="loading">No games match this filter.</div>'; return; }
+
+            container.innerHTML = `
+                <div class="ach-summary-bar">
+                    <div class="ach-summary-stat"><div class="val">${achievementsData.total_unlocked.toLocaleString()}</div><div class="lbl">Unlocked</div></div>
+                    <div class="ach-summary-stat"><div class="val">${achievementsData.total_achievements.toLocaleString()}</div><div class="lbl">Total</div></div>
+                    <div class="ach-summary-stat"><div class="val">${achievementsData.completion_percentage}%</div><div class="lbl">Completion</div></div>
+                    <div class="ach-summary-stat"><div class="val">${achievementsData.perfect_games}</div><div class="lbl">100% Games</div></div>
+                    <a class="steam-ach-open-btn" href="https://steamcommunity.com/profiles/${currentSteamId}/games/?tab=all" target="_blank" rel="noopener" style="margin-bottom:0;">🎮 All Games & Achievements</a>
+                </div>
+                <div class="ach-filter-row">
+                    <button class="filter-btn ${filter==='all'?'active':''}" onclick="filterAchievements('all')">All (${achievementsData.games.length})</button>
+                    <button class="filter-btn ${filter==='perfect'?'active':''}" onclick="filterAchievements('perfect')">💛 100% (${achievementsData.perfect_games})</button>
+                    <button class="filter-btn ${filter==='inprogress'?'active':''}" onclick="filterAchievements('inprogress')">🔄 In Progress</button>
+                </div>
+                <div class="ach-games-grid">
+                    ${games.map(g => {
+                        const pct = g.total > 0 ? Math.round((g.completed / g.total) * 100) : 0;
+                        const perfect = g.completed === g.total && g.total > 0;
+                        const achUrl = `https://steamcommunity.com/profiles/${currentSteamId}/stats/${g.appid}/achievements/`;
+                        return `<a class="ach-game-card ${perfect?'perfect':''}" href="${achUrl}" target="_blank" rel="noopener">
+                            <img src="https://cdn.cloudflare.steamstatic.com/steam/apps/${g.appid}/header.jpg" alt="" onerror="this.style.display='none'">
+                            <div class="ach-game-card-body">
+                                <div class="ach-game-card-name">${escapeHtml(g.name)}${perfect?' 🏆':''}</div>
+                                <div class="ach-game-progress-bar"><div class="ach-game-progress-fill" style="width:${pct}%"></div></div>
+                                <div class="ach-game-card-stats"><span>${g.completed} / ${g.total}</span><span class="pct">${pct}%</span></div>
+                            </div>
+                        </a>`;
+                    }).join('')}
+                </div>`;
+        }
+
+        function filterAchievements(filter) {
+            playClick();
+            renderAchievements(filter);
+        }
+
+
+        function loadFriendsData() {
+            fetch(`/api/friends/${currentSteamId}`).then(r => r.json()).then(data => {
+                friendsData = data;
+                renderFriends();
+                renderOnlineFriends();
+            }).catch(err => console.error('Friends error:', err));
+        }
+
+        function loadRecentActivity() {
+            fetch(`/api/recent/${currentSteamId}`).then(r => r.json()).then(data => renderActivity(data)).catch(err => console.error('Activity error:', err));
+        }
+
+        function escapeHtml(text) { if (!text) return ''; const div = document.createElement('div'); div.textContent = text; return div.innerHTML; }
+
+        function formatDate(timestamp) {
+            if (!timestamp) return 'Unknown';
+            const date = new Date(timestamp * 1000);
+            return date.toLocaleDateString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric' });
+        }
+
+
+        function renderFriends() {
+            const container = document.getElementById('friends-container');
+            if (!friendsData || !friendsData.friends) { container.innerHTML = '<div class="loading">Could not load friends.</div>'; return; }
+            container.innerHTML = `<div class="friends-grid">${friendsData.friends.map(f => `<div class="friend-card" onclick="loadProfile('${f.steamid}')"><img src="${f.avatar}" alt=""><div class="friend-info"><div class="friend-name">${escapeHtml(f.personaname)}</div><div class="friend-status"><span class="status-dot ${f.personastate > 0 ? (f.gameextrainfo ? 'ingame' : 'online') : 'offline'}"></span>${f.status}</div>${f.gameextrainfo ? `<div class="friend-game">🎮 ${escapeHtml(f.gameextrainfo)}</div>` : ''}</div></div>`).join('')}</div>`;
+        }
+
+        function renderOnlineFriends() {
+            const container = document.getElementById('online-container');
+            if (!friendsData || !friendsData.friends) { container.innerHTML = '<div class="loading">Could not load friends.</div>'; return; }
+            const online = friendsData.friends.filter(f => f.personastate > 0);
+            if (online.length === 0) { container.innerHTML = '<div class="loading">No friends currently online.</div>'; return; }
+            container.innerHTML = `<div class="friends-grid">${online.map(f => `<div class="friend-card" onclick="loadProfile('${f.steamid}')"><img src="${f.avatar}" alt=""><div class="friend-info"><div class="friend-name">${escapeHtml(f.personaname)}</div><div class="friend-status"><span class="status-dot ${f.gameextrainfo ? 'ingame' : 'online'}"></span>${f.status}</div>${f.gameextrainfo ? `<div class="friend-game">🎮 ${escapeHtml(f.gameextrainfo)}</div>` : ''}</div></div>`).join('')}</div>`;
+        }
+
+        function renderActivity(data) {
+            const container = document.getElementById('activity-container');
+            if (!data.games || data.games.length === 0) { container.innerHTML = '<div class="loading">No recent activity.</div>'; return; }
+            container.innerHTML = `<div class="activity-list">${data.games.map(g => `<div class="activity-item"><img src="${g.header_image}" alt="" onerror="this.style.display='none'"><div class="activity-info"><div class="activity-name">${escapeHtml(g.name)}</div><div class="activity-time">${g.playtime_2weeks_hours} hours <span>last 2 weeks</span></div></div></div>`).join('')}</div>`;
+        }
+
+        function renderLibrary() {
+            if (!gamesData || !gamesData.games) return;
+            document.getElementById('library-grid-container').innerHTML = gamesData.games.slice(0, 100).map(g => `<div class="library-card"><img src="${g.header_image}" alt="" onerror="this.style.display='none'"><div class="library-card-info"><div class="library-card-name">${escapeHtml(g.name)}</div><div class="library-card-playtime">${g.playtime_hours} hours</div></div></div>`).join('');
+        }
+
+        function loadLibraryPoints() {
+            fetch(`/api/librarypoints/${currentSteamId}`).then(r => r.json()).then(data => {
+                if (data.error || data.library_points === undefined) return;
+                const lp = data.library_points;
+                if (lp > 0) {
+                    document.getElementById('library-points-count').textContent = lp;
+                    document.getElementById('library-points').style.display = 'inline-flex';
+                }
+            }).catch(() => {});
+        }
+
+        let vibeData = null;
+
+
+        function loadVibeData() {
+            fetch(`/api/vibe/${currentSteamId}`).then(r => r.json()).then(data => {
+                vibeData = data;
+                renderVibeNowPlaying();
+                renderVibeTagCloud();
+            }).catch(() => {
+                document.getElementById('vibe-content-container').innerHTML = '<div class="vibe-empty">Could not load vibe data.</div>';
+            });
+        }
+
+        function renderVibeNowPlaying() {
+            const container = document.getElementById('vibe-now-playing-container');
+            if (!vibeData || !vibeData.currently_playing) { container.innerHTML = ''; return; }
+            const g = vibeData.currently_playing;
+            document.getElementById('vibe-now-badge').style.display = 'inline-block';
+            container.innerHTML = `
+                <div class="vibe-now-playing">
+                    <img src="${g.header_image}" alt="" onerror="this.style.display='none'">
+                    <div class="vibe-now-playing-info">
+                        <div class="label">▶ Now Playing</div>
+                        <div class="game">${escapeHtml(g.name)}</div>
+                        <div class="genre">${g.genres.map(genre => genreLabel(genre)).join(' · ')}</div>
+                    </div>
+                </div>`;
+        }
+
+        function genreLabel(genre) {
+            const labels = { soulslike: '💀 Soulslike', fps: '🔫 FPS', horror: '👻 Horror', rpg: '⚔️ RPG', strategy: '🧠 Strategy', survival: '🪓 Survival', racing: '🏎️ Racing', sports: '⚽ Sports', indie: '🎨 Indie' };
+            return labels[genre] || genre;
+        }
+
+        function renderVibeTagCloud() {
+            const container = document.getElementById('vibe-content-container');
+            if (!vibeData || !vibeData.genre_counts || Object.keys(vibeData.genre_counts).length === 0) {
+                container.innerHTML = '<div class="vibe-empty">No recent games found — profile may be private.</div>';
+                return;
+            }
+            const counts = vibeData.genre_counts;
+            const sorted = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+            const maxVal = sorted[0][1];
+            const pills = sorted.map(([genre, mins]) => {
+                const ratio = mins / maxVal;
+                const sizeClass = ratio > 0.6 ? 'size-lg' : ratio > 0.25 ? 'size-md' : 'size-sm';
+                const hours = Math.round(mins / 60 * 10) / 10;
+                return `<span class="vibe-genre-pill ${genre} ${sizeClass}" title="${hours}h past 2 weeks">${genreLabel(genre)}</span>`;
+            }).join('');
+            container.innerHTML = `
+                <div class="vibe-tag-cloud">${pills}</div>
+                <div class="vibe-sub-label">Based on the last 2 weeks · size = playtime</div>`;
+        }
+
+        function loadFollowStatus() {
+            fetch(`/api/follow-status/${currentSteamId}`, {credentials: 'include'})
+                .then(r => r.json())
+                .then(data => {
+                    document.getElementById('fs-followers').textContent = data.followers;
+                    document.getElementById('fs-following').textContent = data.following_count;
+                    document.getElementById('follower-stats').style.display = 'flex';
+
+                    const btn = document.getElementById('follow-btn');
+                    if (data.is_me || !loggedInUser) {
+                        btn.style.display = 'none';
+                    } else {
+                        btn.style.display = 'flex';
+                        if (data.is_following) {
+                            btn.classList.add('following');
+                            btn.innerHTML = '✔ Following';
+                            btn.title = 'Click to unfollow';
+                        } else {
+                            btn.classList.remove('following');
+                            btn.innerHTML = '➕ Follow';
+                            btn.title = '';
+                        }
+                    }
+                }).catch(() => {});
+        }
+
+        function toggleFollow() {
+            if (!loggedInUser) {
+                if (confirm('You need to sign in with Steam to follow users. Sign in now?')) {
+                    window.location.href = '/auth/steam';
+                }
+                return;
+            }
+            const btn = document.getElementById('follow-btn');
+            const isFollowing = btn.classList.contains('following');
+            const endpoint = isFollowing ? `/api/unfollow/${currentSteamId}` : `/api/follow/${currentSteamId}`;
+            btn.disabled = true;
+            fetch(endpoint, {method: 'POST', credentials: 'include'})
+                .then(r => r.json())
+                .then(data => {
+                    btn.disabled = false;
+                    if (data.error && data.error !== 'Already following') {
+                        alert(data.error); return;
+                    }
+                    document.getElementById('fs-followers').textContent = data.followers;
+                    if (data.following) {
+                        btn.classList.add('following');
+                        btn.innerHTML = '✔ Following';
+                    } else {
+                        btn.classList.remove('following');
+                        btn.innerHTML = '➕ Follow';
+                    }
+                }).catch(() => { btn.disabled = false; });
+        }
+
+        function openFollowModal(type) {
+            const modal = document.getElementById('follow-modal');
+            const title = document.getElementById('follow-modal-title');
+            const list = document.getElementById('follow-modal-list');
+            title.textContent = type === 'followers' ? 'Followers' : 'Following';
+            list.innerHTML = '<div class="modal-empty">Loading...</div>';
+            modal.classList.add('open');
+            fetch(`/api/${type}/${currentSteamId}`)
+                .then(r => r.json())
+                .then(data => {
+                    const users = data.followers || data.following || [];
+                    if (users.length === 0) {
+                        list.innerHTML = `<div class="modal-empty">No ${type} yet.</div>`;
+                        return;
+                    }
+                    list.innerHTML = users.map(u => `
+                        <div class="modal-user-row" onclick="closeFollowModal();loadProfile('${u.steamid}')">
+                            <img src="${u.avatar || ''}" alt="" onerror="this.style.opacity='0.3'">
+                            <span>${escapeHtml(u.personaname || u.steamid)}</span>
+                        </div>`).join('');
+                }).catch(() => { list.innerHTML = '<div class="modal-empty">Could not load.</div>'; });
+        }
+
+        function closeFollowModal() {
+            document.getElementById('follow-modal').classList.remove('open');
+        }
+
+        function switchTab(tabName) {
+            playClick();
+            document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tabName));
+            document.querySelectorAll('.tab-content').forEach(c => c.classList.toggle('active', c.id === 'tab-' + tabName));
+        }
+
+        function toggleSettings() {
+            const dd = document.getElementById('settings-dropdown');
+            dd.classList.toggle('open');
+            document.addEventListener('click', function closeDD(e) {
+                if (!e.target.closest('.settings-wrapper')) {
+                    dd.classList.remove('open');
+                    document.removeEventListener('click', closeDD);
+                }
+            }, { once: false });
+        }
+
+        function toggleTheme() {
+            playClick();
+            const btn = document.getElementById('theme-toggle');
+            if (document.body.classList.contains('retro-mode')) {
+                document.body.classList.remove('retro-mode');
+                btn.textContent = '🌙 Dark Mode';
+            } else {
+                document.body.classList.add('retro-mode');
+                btn.textContent = '👾 Retro Mode';
+            }
+        }
+
+        function toggleSound() { playClick(); soundEnabled = !soundEnabled; document.getElementById('sound-toggle').textContent = soundEnabled ? '🔊 Sound' : '🔇 Muted'; }
+        function toggleFullscreen() { playClick(); if (!document.fullscreenElement) document.documentElement.requestFullscreen(); else document.exitFullscreen(); }
+
+        function addToHistory(steamId) {
+            searchHistory = searchHistory.filter(h => h.steamid !== steamId);
+            searchHistory.unshift({ steamid: steamId, name: steamId, avatar: '' });
+            if (searchHistory.length > 10) searchHistory.pop();
+            localStorage.setItem('searchHistory', JSON.stringify(searchHistory));
+            updateHistoryDisplay();
+        }
+
+        function updateHistoryWithProfile(steamId, profile) {
+            const idx = searchHistory.findIndex(h => h.steamid === steamId);
+            if (idx !== -1) { searchHistory[idx].name = profile.personaname; searchHistory[idx].avatar = profile.avatar; }
+            localStorage.setItem('searchHistory', JSON.stringify(searchHistory));
+            updateHistoryDisplay();
+        }
+
+        function updateHistoryDisplay() {
+            const section = document.getElementById('history-section');
+            const chips = document.getElementById('history-chips');
+            if (searchHistory.length === 0) { section.style.display = 'none'; return; }
+            section.style.display = 'block';
+            chips.innerHTML = searchHistory.map(h => `<div class="profile-chip" onclick="loadProfile('${h.steamid}')">${h.avatar ? `<img src="${h.avatar}" alt="">` : ''}<span>${escapeHtml(h.name)}</span></div>`).join('');
+        }
+
+        function pinCurrentProfile() {
+            if (!currentProfile) return;
+            playClick();
+            if (pinnedProfiles.find(p => p.steamid === currentSteamId)) return;
+            pinnedProfiles.push({ steamid: currentSteamId, name: currentProfile.personaname, avatar: currentProfile.avatar });
+            localStorage.setItem('pinnedProfiles', JSON.stringify(pinnedProfiles));
+            updatePinnedDisplay();
+        }
+
+        function unpinProfile(steamId, event) {
+            event.stopPropagation();
+            pinnedProfiles = pinnedProfiles.filter(p => p.steamid !== steamId);
+            localStorage.setItem('pinnedProfiles', JSON.stringify(pinnedProfiles));
+            updatePinnedDisplay();
+        }
+
+        function updatePinnedDisplay() {
+            const section = document.getElementById('pinned-section');
+            const chips = document.getElementById('pinned-chips');
+            if (pinnedProfiles.length === 0) { section.style.display = 'none'; return; }
+            section.style.display = 'block';
+            chips.innerHTML = pinnedProfiles.map(p => `<div class="profile-chip" onclick="loadProfile('${p.steamid}')"><img src="${p.avatar}" alt=""><span>${escapeHtml(p.name)}</span><span class="remove" onclick="unpinProfile('${p.steamid}', event)">×</span></div>`).join('');
+        }
+
+        function toggleMarkAsMine() {
+            playClick();
+            if (!loggedInUser) {
+                // Not logged in — redirect to Steam login
+                if (confirm('You need to sign in with Steam to claim your profile. Sign in now?')) {
+                    window.location.href = '/auth/steam';
+                }
+                return;
+            }
+            if (loggedInUser.steamid !== currentSteamId) {
+                alert('You can only mark your own Steam profile. This is not your account.');
+                return;
+            }
+            if (myProfile && myProfile.steamid === currentSteamId) {
+                myProfile = null;
+                localStorage.removeItem('myProfile');
+            } else if (currentProfile) {
+                myProfile = { steamid: currentSteamId, name: currentProfile.personaname, avatar: currentProfile.avatar };
+                localStorage.setItem('myProfile', JSON.stringify(myProfile));
+            }
+            updateMarkAsMineButton();
+        }
+
+        function updateMarkAsMineButton() {
+            const btn = document.getElementById('mark-mine-btn');
+            const isMine = loggedInUser && loggedInUser.steamid === currentSteamId;
+            const isMyProfile = myProfile && myProfile.steamid === currentSteamId;
+            btn.classList.toggle('is-mine', isMyProfile);
+            if (!loggedInUser) {
+                btn.innerHTML = '🔒 Sign in to Claim';
+            } else if (isMine) {
+                btn.innerHTML = isMyProfile ? '⭐ Your Profile' : '⭐ Mark as Mine';
+            } else {
+                btn.innerHTML = '🔒 Not Your Account';
+                btn.style.opacity = '0.5';
+                btn.style.cursor = 'not-allowed';
+            }
+        }
+
+        let followingList = [];
+
+        function loadFollowingSection() {
+            if (!loggedInUser) {
+                document.getElementById('following-section').style.display = 'none';
+                return;
+            }
+            fetch(`/api/following/${loggedInUser.steamid}`)
+                .then(r => r.json())
+                .then(data => {
+                    followingList = data.following || [];
+                    renderFollowingList(followingList);
+                    document.getElementById('following-section').style.display = followingList.length > 0 ? 'block' : 'none';
+                }).catch(() => {
+                    document.getElementById('following-section').style.display = 'none';
+                });
+        }
+
+        function renderFollowingList(users) {
+            const list = document.getElementById('following-list');
+            if (!users || users.length === 0) {
+                list.innerHTML = '<div class="following-empty">No one followed yet.</div>';
+                return;
+            }
+            list.innerHTML = users.map(u => `
+                <div class="following-card" onclick="loadProfile('${u.steamid}')">
+                    <img src="${u.avatar || ''}" alt="" onerror="this.style.opacity='0.3'">
+                    <span class="following-card-name">${escapeHtml(u.personaname || u.steamid)}</span>
+                </div>`).join('');
+        }
+
+        function filterFollowingList(query) {
+            const filtered = query.trim()
+                ? followingList.filter(u => (u.personaname || '').toLowerCase().includes(query.toLowerCase()))
+                : followingList;
+            renderFollowingList(filtered);
+        }
+
+        let buriedData = null;
+        let buriedFilter = 'all';
+
+        function loadBuriedGames() {
+            fetch(`/api/buried/${currentSteamId}`).then(r => r.json()).then(data => {
+                buriedData = data;
+                renderBuried('all');
+            }).catch(() => {
+                document.getElementById('buried-container').innerHTML = '<div class="buried-empty"><div class="big-emoji">💀</div><p>Could not load buried games. Profile may be private.</p></div>';
+            });
+        }
+
+        function renderBuried(filter) {
+            buriedFilter = filter;
+            const container = document.getElementById('buried-container');
+            if (!buriedData) return;
+
+            if (!buriedData.buried || buriedData.buried.length === 0) {
+                container.innerHTML = `<div class="buried-empty"><div class="big-emoji">🌟</div><p style="font-size:1.1rem;font-weight:600;margin-bottom:0.5rem;">Impressive!</p><p style="color:var(--text-muted)">No buried games found. This person actually plays what they own.</p></div>`;
+                return;
+            }
+
+            let games = [...buriedData.buried];
+            if (filter === 'unplayed') games = games.filter(g => g.category === 'unplayed');
+            if (filter === 'abandoned') games = games.filter(g => g.category === 'abandoned_early');
+            if (filter === 'forgotten') games = games.filter(g => g.category === 'forgotten' || g.category === 'ancient');
+
+            const categoryLabel = { unplayed: 'Never Played', abandoned_early: 'Abandoned', forgotten: 'Forgotten', ancient: 'Ancient Relic' };
+            const shameLabel = (s) => s >= 90 ? '💀 Condemned' : s >= 70 ? '😱 Shameful' : s >= 50 ? '😬 Guilty' : '🕸️ Dusty';
+
+            const unplayedCount = buriedData.buried.filter(g => g.category === 'unplayed').length;
+            const abandonedCount = buriedData.buried.filter(g => g.category === 'abandoned_early').length;
+            const forgottenCount = buriedData.buried.filter(g => g.category === 'forgotten' || g.category === 'ancient').length;
+
+            container.innerHTML = `
+                <div class="buried-header-bar">
+                    <div class="buried-shame-score">
+                        <div class="shame-val">${buriedData.shame_score}%</div>
+                        <div class="shame-lbl">Shame Score</div>
+                    </div>
+                    <div class="buried-stats-row">
+                        <div class="buried-stat"><div class="val">${buriedData.total_unplayed}</div><div class="lbl">Never Played</div></div>
+                        <div class="buried-stat"><div class="val">${buriedData.total_owned}</div><div class="lbl">Total Owned</div></div>
+                        <div class="buried-stat"><div class="val">${buriedData.buried.length}</div><div class="lbl">Buried Games</div></div>
+                    </div>
+                </div>
+                <div class="buried-filter-row">
+                    <button class="filter-btn ${filter==='all'?'active':''}" onclick="renderBuried('all')">All (${buriedData.buried.length})</button>
+                    <button class="filter-btn ${filter==='unplayed'?'active':''}" onclick="renderBuried('unplayed')">💀 Never Played (${unplayedCount})</button>
+                    <button class="filter-btn ${filter==='abandoned'?'active':''}" onclick="renderBuried('abandoned')">😱 Abandoned (${abandonedCount})</button>
+                    <button class="filter-btn ${filter==='forgotten'?'active':''}" onclick="renderBuried('forgotten')">🕸️ Forgotten (${forgottenCount})</button>
+                </div>
+                ${games.length === 0 ? '<div class="buried-empty"><p style="color:var(--text-muted)">No games in this category.</p></div>' : `
+                <div class="buried-grid">
+                    ${games.map(g => `
+                        <div class="buried-card">
+                            <img class="buried-card-img" src="${g.header_image}" alt="" onerror="this.style.display='none'">
+                            <div class="buried-shame-badge">${shameLabel(g.shame_score)}</div>
+                            <div class="buried-card-body">
+                                <div class="buried-category-badge ${g.category}">${categoryLabel[g.category] || g.category}</div>
+                                <div class="buried-card-name">${escapeHtml(g.name)}</div>
+                                <div class="buried-card-reason">${escapeHtml(g.reason)}</div>
+                                <div class="buried-shame-bar"><div class="buried-shame-fill" style="width:${g.shame_score}%"></div></div>
+                            </div>
+                        </div>`).join('')}
+                </div>`}`;
+        }
+
+    </script>
+
+    <!-- ============================================== -->
+    <!-- LEGAL FOOTER -->
+    <!-- ============================================== -->
+    <footer style="
+        margin-top: 60px;
+        padding: 30px 20px;
+        border-top: 1px solid rgba(255,255,255,0.1);
+        text-align: center;
+        background: rgba(0,0,0,0.3);
+        font-size: 0.9em;
+        color: #888;
+    ">
+        <p style="margin-bottom: 10px;">
+            steamlibrary.de - Privates, nicht-kommerzielles Hobby-Projekt 🇩🇪
+        </p>
+        <p style="margin-bottom: 15px;">
+            <a href="/datenschutz.html" style="color: #0099ff; text-decoration: none; margin: 0 10px;">Datenschutz</a>
+            |
+            <a href="/impressum.html" style="color: #0099ff; text-decoration: none; margin: 0 10px;">Impressum</a>
+            |
+            <a href="/agb.html" style="color: #0099ff; text-decoration: none; margin: 0 10px;">AGB</a>
+            |
+            <a href="mailto:steamlibrary@mail.de" style="color: #0099ff; text-decoration: none; margin: 0 10px;">Kontakt</a>
+        </p>
+        <p style="font-size: 0.8em; color: #666;">
+            ⚠️ Beta-Version • Nutzung auf eigenes Risiko • Keine Garantien<br>
+            Nicht mit Valve Corporation verbunden
+        </p>
+    </footer>
+
+    <!-- ============================================== -->
+    <!-- COOKIE BANNER -->
+    <!-- ============================================== -->
+    <div id="cookieBanner" style="
+        position: fixed;
+        bottom: 0;
+        left: 0;
+        right: 0;
+        background: rgba(0, 0, 0, 0.95);
+        color: white;
+        padding: 20px;
+        border-top: 2px solid #0099ff;
+        z-index: 99999;
+        display: none;
+        font-family: 'Segoe UI', Arial, sans-serif;
+        box-shadow: 0 -5px 20px rgba(0,0,0,0.5);
+    ">
+        <div style="max-width: 1200px; margin: 0 auto; display: flex; justify-content: space-between; align-items: center; gap: 20px; flex-wrap: wrap;">
+            <div style="flex: 1; min-width: 250px;">
+                <strong style="font-size: 1.1em; display: block; margin-bottom: 5px; color: #00d4ff;">
+                    🍪 Cookies & Datenschutz
+                </strong>
+                <p style="margin: 5px 0 0 0; font-size: 0.9em; color: #ccc;">
+                    Wir nutzen technisch notwendige Cookies. Optional: Analytics für bessere Experience.
+                    <a href="/datenschutz.html" style="color: #0099ff; text-decoration: underline;">Mehr Infos</a>
+                </p>
+            </div>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+                <button id="cookieDecline" style="
+                    padding: 10px 20px;
+                    background: transparent;
+                    color: #0099ff;
+                    border: 1px solid #0099ff;
+                    border-radius: 5px;
+                    cursor: pointer;
+                    font-weight: bold;
+                    font-size: 0.95em;
+                ">❌ Nur Notwendige</button>
+                <button id="cookieAccept" style="
+                    padding: 10px 20px;
+                    background: #0099ff;
+                    color: white;
+                    border: none;
+                    border-radius: 5px;
+                    cursor: pointer;
+                    font-weight: bold;
+                    font-size: 0.95em;
+                ">✅ Alle Akzeptieren</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ============================================
+        // COOKIE CONSENT MANAGEMENT
+        // ============================================
+        (function() {
+            const cookieBanner = document.getElementById('cookieBanner');
+            const cookieConsent = localStorage.getItem('cookieConsent');
+            
+            // Show banner only if user hasn't decided yet
+            if (!cookieConsent) {
+                cookieBanner.style.display = 'block';
+            }
+            
+            // Accept Button
+            document.getElementById('cookieAccept').addEventListener('click', function() {
+                localStorage.setItem('cookieConsent', 'accepted');
+                localStorage.setItem('cookieAcceptDate', new Date().toISOString());
+                cookieBanner.style.display = 'none';
+                console.log('✅ Cookies akzeptiert');
+            });
+            
+            // Decline Button
+            document.getElementById('cookieDecline').addEventListener('click', function() {
+                localStorage.setItem('cookieConsent', 'declined');
+                localStorage.setItem('cookieDeclineDate', new Date().toISOString());
+                cookieBanner.style.display = 'none';
+                console.log('❌ Optionale Cookies abgelehnt');
+            });
+        })();
+    </script>
+</body>
+</html>

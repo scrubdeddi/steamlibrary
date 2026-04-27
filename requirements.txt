@@ -1,0 +1,7 @@
+flask==3.0.0
+flask-cors==4.0.0
+requests==2.31.0
+flask-session==0.6.0
+python-openid==2.2.5
+python-dotenv==1.0.0
+gunicorn==21.0.0
